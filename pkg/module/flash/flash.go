@@ -7,9 +7,12 @@
 package flash
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,6 +30,13 @@ import (
 // before it is killed. Flashing must not be cut mid-write, so the tool is asked
 // to exit cleanly first and only killed hard if it overruns this window.
 const flashCancelGrace = 10 * time.Second
+
+// progressEvery is how often a progress update of the flash tool is printed.
+// dpcmd writes about ten a second for a flash that can take ten minutes.
+const progressEvery = 10 * time.Second
+
+// maxSegment cuts output without a line end, which the scan could not hold.
+const maxSegment = 4096
 
 const (
 	flashromTool  = "flashrom"
@@ -238,17 +248,33 @@ func execute(ctx context.Context, sesh module.Session, tool string, args ...stri
 	// gracefully and only force-killed by os/exec if it overruns flashCancelGrace.
 	shell := procexec.Command(ctx, syscall.SIGTERM, flashCancelGrace, tool, args...)
 
-	output, err := shell.CombinedOutput()
+	// Only Run's goroutine may print, and only Wait applies flashCancelGrace to the tool's pipe.
+	output, outputW := io.Pipe()
+	shell.Stdout = outputW
+	shell.Stderr = outputW
 
-	if len(output) > 0 {
-		sesh.Print(string(output))
+	err := shell.Start()
+	if err != nil {
+		return fmt.Errorf("failed to execute %s: %w", tool, err)
 	}
 
+	waited := make(chan error, 1)
+
+	go func() {
+		err := shell.Wait()
+
+		outputW.Close()
+		waited <- err
+	}()
+
+	initFailed := forward(sesh, output)
+
+	err = <-waited
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
 			// Provide helpful error messages for common issues
-			if strings.Contains(string(output), "Programmer initialization failed") {
+			if initFailed {
 				return errors.New("programmer initialization failed, check if the programmer hardware is connected and supported")
 			}
 
@@ -259,6 +285,73 @@ func execute(ctx context.Context, sesh module.Session, tool string, args ...stri
 	}
 
 	return nil
+}
+
+// forward prints the tool's output as it arrives, and reports whether the tool
+// failed to initialize its programmer. A line ends with '\n'. A progress update
+// ends with '\r', and the tool overwrites it on a terminal, so only the first one,
+// one every progressEvery, and the final state before the next line are printed.
+func forward(sesh module.Session, output io.Reader) bool {
+	segments := bufio.NewScanner(output)
+	segments.Split(splitSegments)
+
+	var (
+		initFailed bool
+		progress   bool      // progress updates came since the last line
+		pending    string    // the newest progress update not printed yet
+		shown      time.Time // when a progress update was printed last
+	)
+
+	for segments.Scan() {
+		segment := segments.Text()
+		text := strings.TrimRight(segment, "\r\n")
+		initFailed = initFailed || strings.Contains(text, "Programmer initialization failed")
+
+		switch {
+		case strings.HasSuffix(segment, "\r"):
+			progress, pending = true, text
+			if time.Since(shown) >= progressEvery {
+				sesh.Println(pending)
+				pending, shown = "", time.Now()
+			}
+		case progress && text == "":
+			// This line break only ends the progress updates.
+			if pending != "" {
+				sesh.Println(pending)
+			}
+
+			progress, pending = false, ""
+		default:
+			// A line that overwrites a progress update supersedes it.
+			sesh.Println(text)
+
+			progress, pending = false, ""
+		}
+	}
+
+	if pending != "" {
+		sesh.Println(pending)
+	}
+
+	return initFailed
+}
+
+// splitSegments splits the output after each '\n' and '\r', and cuts output
+// without either at maxSegment bytes. It drops a '\r' with nothing before it,
+// which updates nothing.
+func splitSegments(data []byte, atEOF bool) (int, []byte, error) {
+	i := bytes.IndexAny(data, "\r\n")
+
+	switch {
+	case i == 0 && data[0] == '\r':
+		return 1, nil, nil
+	case i >= 0:
+		return i + 1, data[:i+1], nil
+	case len(data) >= maxSegment || (atEOF && len(data) > 0):
+		return len(data), data, nil
+	}
+
+	return 0, nil, nil
 }
 
 // cmdline returns the arg list for the wrapped flash tool to read or write image.
