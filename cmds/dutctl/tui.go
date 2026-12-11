@@ -23,6 +23,7 @@ import (
 	"github.com/BlindspotSoftware/dutctl/internal/keyword"
 	"github.com/BlindspotSoftware/dutctl/internal/output"
 	"github.com/BlindspotSoftware/dutctl/internal/rpc"
+	"github.com/BlindspotSoftware/dutctl/internal/statedir"
 	"github.com/BlindspotSoftware/dutctl/internal/style"
 	"github.com/charmbracelet/colorprofile"
 
@@ -225,7 +226,7 @@ func newModel(tuiCtx context.Context, app *application, diag *switchWriter) *mod
 		dark:     true,
 		width:    startWidth,
 		height:   startHeight,
-		hist:     readHistory(historyPath()),
+		hist:     readHistory(statedir.Path("history")),
 		help:     map[string]string{},
 
 		unreachable: map[string]bool{},
