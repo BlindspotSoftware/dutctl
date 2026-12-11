@@ -42,10 +42,7 @@ func TestButtonInit(t *testing.T) {
 			button: Button{
 				Pin: 1,
 			},
-			mockErr: errors.New("fake GPIO error"),
-			expectFunc: func(mock *MockGpio) bool {
-				return mock.LowCalled
-			},
+			mockErr:   errors.New("fake GPIO error"),
 			expectErr: true,
 		},
 	}
@@ -121,6 +118,33 @@ func TestButtonDeinit(t *testing.T) {
 				t.Errorf("expected function not called for %s", tt.name)
 			}
 		})
+	}
+}
+
+func TestButtonDeinitAfterFailedInitLeavesPinAlone(t *testing.T) {
+	mock := &MockGpio{err: errors.New("fake GPIO error")}
+	b := Button{Pin: 1, backendParser: func(string) gpio { return mock }}
+
+	if err := b.Init(context.Background()); err == nil {
+		t.Fatal("Init succeeded with a failing backend")
+	}
+
+	if !mock.LowCalled {
+		t.Fatal("Init did not try to drive the pin")
+	}
+
+	if b.gpio != nil {
+		t.Error("failed Init left a backend behind")
+	}
+
+	mock.LowCalled, mock.HighCalled = false, false
+
+	if err := b.Deinit(context.Background()); err != nil {
+		t.Errorf("Deinit after failed Init: %v", err)
+	}
+
+	if mock.LowCalled || mock.HighCalled {
+		t.Error("Deinit drove the pin of a button whose Init failed")
 	}
 }
 
