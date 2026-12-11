@@ -1,4 +1,3 @@
-version: 1.0.0-beta.2
 devices:
   rocket:
     desc: A rocket that can be fired
