@@ -92,6 +92,8 @@ does.
   [internal/rpc/identity.go](../../internal/rpc/identity.go) resolves it.
 - [cmds/exp/dutserver/README.md](../../cmds/exp/dutserver/README.md) and
   [pkg/module/ipmi/README.md](../../pkg/module/ipmi/README.md) warn about the
-  missing TLS and the plain-text passwords.
+  unauthenticated registration and the plain-text passwords.
+- [ADR-0044](0044-authenticate-agents-by-the-key-they-create.md): agents are
+  authenticated by the key they create; callers still assert their name.
 
 Recorded retroactively in October 2026.

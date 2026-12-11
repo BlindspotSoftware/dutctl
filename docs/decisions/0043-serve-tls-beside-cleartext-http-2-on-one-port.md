@@ -102,6 +102,8 @@ then `buf generate`.
 ## More information
 
 - Supersedes [ADR-0002](0002-speak-grpc-over-cleartext-http-2-with-connect-go.md).
+- [ADR-0044](0044-authenticate-agents-by-the-key-they-create.md): the key that
+  dutagent and dutserver serve TLS with, and how a client checks it.
 - [ADR-0027](0027-cancel-work-through-contexts-without-a-deadline-on-run.md):
   the dial bound that covers the handshake.
 - [internal/rpc/server.go](../../internal/rpc/server.go): the listener that
