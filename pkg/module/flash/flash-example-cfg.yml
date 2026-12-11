@@ -12,3 +12,13 @@ devices:
             with:
               tool: /usr/sbin/flashprog
               programmer: dediprog
+      flash-clean:
+        desc: |
+          Write a whole image to a chip in an unknown state: dpcmd erases the
+          whole chip first.
+        uses:
+          - module: flash
+            passthrough: true
+            with:
+              tool: dpcmd
+              writemode: batch
