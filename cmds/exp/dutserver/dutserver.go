@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -53,6 +54,9 @@ type server struct {
 	address  string
 	logLevel string
 	logJSON  bool
+
+	// state
+	key *rpc.Key // nil without a place to keep it: the server serves cleartext only
 }
 
 type exitCode int
@@ -91,7 +95,22 @@ func (svr *server) startRPCService(ctx context.Context) error {
 	path, handler = relayv1alpha1connect.NewRelayServiceHandler(service)
 	mux.Handle(path, handler)
 
-	return rpc.ListenAndServe(ctx, svr.address, mux)
+	return rpc.ListenAndServe(ctx, svr.address, svr.key, mux)
+}
+
+// loadKey loads the key the server serves TLS with, which it creates on its
+// first start. Without a place to keep it, the server serves cleartext only.
+func (svr *server) loadKey() error {
+	var err error
+
+	svr.key, err = rpc.LoadKey()
+	if errors.Is(err, rpc.ErrNoKeyPlace) {
+		slog.Warn("serving cleartext only", "err", err)
+
+		return nil
+	}
+
+	return err
 }
 
 // start orchestrates the dutserver execution.
@@ -109,6 +128,12 @@ func (svr *server) start() {
 	}
 
 	svr.address = addr
+
+	err = svr.loadKey()
+	if err != nil {
+		slog.Error("loading the key failed", "err", err)
+		svr.cleanup(exit1)
+	}
 
 	// A signal (Ctrl-C / SIGTERM / SIGQUIT) cancels ctx, which drives a graceful
 	// shutdown: the RPC service drains in-flight requests before returning. This

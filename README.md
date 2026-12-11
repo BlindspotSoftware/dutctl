@@ -57,6 +57,8 @@ go install github.com/BlindspotSoftware/dutctl/cmds/dutagent@v1.0.0-beta.2
    Run the DUT Agent locally with an example configuration in a separate terminal session.
    This configuration sets up two devices that the [demo modules](pkg/module/demo) provide, so it does not require a
    connected DUT: `agent`, whose commands each show one thing a module can do, and `demo-board`, a simulated board.
+   On its first start, the agent creates its key in `$XDG_STATE_HOME/dutctl/key.pem`, by default
+   `~/.local/state/dutctl/key.pem`, and logs the key's pin, `pin=sha256:...`, next to the address it listens on.
 
 2. **Play around with the DUT Client**
    ```bash
