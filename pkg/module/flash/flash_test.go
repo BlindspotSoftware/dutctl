@@ -219,21 +219,107 @@ func TestCmdline(t *testing.T) {
 	tests := []struct {
 		tool       string
 		programmer string
+		writeMode  string
 		operation  op
 		want       []string
 	}{
-		{flashromTool, "dediprog", opWrite, []string{"-p", "dediprog", "-w", "img"}},
-		{flashprogTool, "ch341a_spi", opRead, []string{"-p", "ch341a_spi", "-r", "img"}},
-		{"/usr/bin/" + dpcmdTool, "2", opWrite, []string{"--device", "2", "-u", "img"}},
-		{dpcmdTool, "", opRead, []string{"-r", "img"}},
+		{flashromTool, "dediprog", "", opWrite, []string{"-p", "dediprog", "-w", "img"}},
+		{flashprogTool, "ch341a_spi", "", opRead, []string{"-p", "ch341a_spi", "-r", "img"}},
+		{"/usr/bin/" + dpcmdTool, "2", "", opWrite, []string{"--device", "2", "-u", "img"}},
+		{dpcmdTool, "", "", opRead, []string{"-r", "img"}},
+		// The write mode picks dpcmd's write flag, and only that.
+		{dpcmdTool, "", "auto", opWrite, []string{"-u", "img"}},
+		{dpcmdTool, "", "batch", opWrite, []string{"-z", "img"}},
+		{dpcmdTool, "2", "prog", opWrite, []string{"--device", "2", "-p", "img"}},
+		{dpcmdTool, "", "batch", opRead, []string{"-r", "img"}},
 	}
 
 	for _, tt := range tests {
-		f := &Flash{Tool: tt.tool, Programmer: tt.programmer}
+		f := &Flash{Tool: tt.tool, Programmer: tt.programmer, WriteMode: tt.writeMode}
 
 		got := f.cmdline(tt.operation, "img")
 		if !slices.Equal(got, tt.want) {
-			t.Errorf("%s %s: got %v, want %v", tt.tool, tt.operation, got, tt.want)
+			t.Errorf("%s writemode %q %s: got %v, want %v", tt.tool, tt.writeMode, tt.operation, got, tt.want)
+		}
+	}
+}
+
+// fakeTool writes an executable named name into a directory of its own and
+// returns its path, so that Init finds the tool.
+func fakeTool(t *testing.T, name string) string {
+	t.Helper()
+
+	tool := filepath.Join(t.TempDir(), name)
+
+	err := os.WriteFile(tool, []byte("#!/bin/sh\n"), 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return tool
+}
+
+func TestInitWriteMode(t *testing.T) {
+	tests := []struct {
+		name      string
+		tool      string
+		writeMode string
+		wantErr   string // a part of the error, or "" for none
+	}{
+		{name: "dpcmd without a write mode", tool: dpcmdTool},
+		{name: "dpcmd auto", tool: dpcmdTool, writeMode: "auto"},
+		{name: "dpcmd batch", tool: dpcmdTool, writeMode: "batch"},
+		{name: "dpcmd prog", tool: dpcmdTool, writeMode: "prog"},
+		{name: "dpcmd unknown", tool: dpcmdTool, writeMode: "full", wantErr: `writemode "full" unknown`},
+		{name: "dpcmd wrong case", tool: dpcmdTool, writeMode: "Batch", wantErr: `writemode "Batch" unknown`},
+		{name: "flashrom", tool: flashromTool, writeMode: "batch", wantErr: "writemode is only for dpcmd"},
+		{name: "flashprog", tool: flashprogTool, writeMode: "auto", wantErr: "writemode is only for dpcmd"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := &Flash{
+				Tool:           fakeTool(t, tt.tool),
+				Programmer:     "dediprog",
+				WriteMode:      tt.writeMode,
+				supportedTools: []string{flashromTool, flashprogTool, dpcmdTool},
+			}
+
+			err := f.Init(context.Background())
+
+			switch {
+			case tt.wantErr == "" && err != nil:
+				t.Errorf("Init: %v, want no error", err)
+			case tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)):
+				t.Errorf("Init: %v, want an error containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// The help of a dpcmd flash names the write mode, the default included.
+func TestHelpNamesWriteMode(t *testing.T) {
+	tests := []struct {
+		tool, writeMode, want string
+	}{
+		{dpcmdTool, "", "dpcmd's auto mode"},
+		{dpcmdTool, "batch", "dpcmd's batch mode: erase the whole chip"},
+		{flashromTool, "", ""},
+	}
+
+	for _, tt := range tests {
+		help := (&Flash{Tool: tt.tool, WriteMode: tt.writeMode}).Help()
+
+		if tt.want == "" {
+			if strings.Contains(help, "mode") {
+				t.Errorf("%s: help names a write mode:\n%s", tt.tool, help)
+			}
+
+			continue
+		}
+
+		if !strings.Contains(help, tt.want) {
+			t.Errorf("%s writemode %q: help lacks %q:\n%s", tt.tool, tt.writeMode, tt.want, help)
 		}
 	}
 }

@@ -45,6 +45,30 @@ func init() {
 	})
 }
 
+// writeMode is how dpcmd writes an image to the chip. flashrom and flashprog
+// have no such choice: they always write with -w.
+type writeMode string
+
+const (
+	// writeAuto reads the chip, compares it with the image, and erases and
+	// programs only the sectors that differ. It is the default.
+	writeAuto writeMode = "auto"
+	// writeBatch erases the whole chip and programs the image from address 0.
+	writeBatch writeMode = "batch"
+	// writeProg programs the image without erasing: the chip must already be
+	// erased.
+	writeProg writeMode = "prog"
+)
+
+// dpcmdWriteFlags maps each write mode to the dpcmd flag that selects it.
+//
+//nolint:gochecknoglobals // a fixed lookup table, never written
+var dpcmdWriteFlags = map[writeMode]string{
+	writeAuto:  "-u",
+	writeBatch: "-z",
+	writeProg:  "-p",
+}
+
 // op represents the flash operation.
 type op string
 
@@ -66,6 +90,12 @@ type Flash struct {
 	// For flashrom/flashprog: passed via -p flag (e.g., "dediprog", "ch341a_spi").
 	// For dpcmd: optional, used with --device flag to select specific USB device number.
 	Programmer string `yaml:"programmer"`
+	// WriteMode is how dpcmd writes an image: "auto" (the default) erases and
+	// programs only the sectors that differ from the image, "batch" erases the
+	// whole chip and programs the whole image, and "prog" programs without
+	// erasing. It is an error with flashrom and flashprog, which always write
+	// with -w.
+	WriteMode string `yaml:"writemode"`
 
 	supportedTools []string // supportedTools is a list of base names of supported flash tools
 }
@@ -99,12 +129,17 @@ func (f *Flash) Help() string {
 	help.WriteString(description)
 	fmt.Fprintf(&help, "Using %q as flash tool with programmer %q.\n", f.Tool, f.Programmer)
 
+	if filepath.Base(f.Tool) == dpcmdTool {
+		fmt.Fprintf(&help, "A write uses dpcmd's %s mode: %s.\n", f.writeMode(), writeModeDescriptions[f.writeMode()])
+	}
+
 	return help.String()
 }
 
 // Init validates the module configuration. Tool must name a supported flash tool that is
 // resolvable on the dutagent's PATH, and Programmer must be set unless the tool is dpcmd,
-// which auto-detects its hardware.
+// which auto-detects its hardware. WriteMode may only be set for dpcmd, to one of its
+// write modes.
 func (f *Flash) Init(ctx context.Context) error {
 	if f.Tool == "" {
 		return fmt.Errorf("tool must be configured; supported tools are %v", f.supportedTools)
@@ -112,6 +147,11 @@ func (f *Flash) Init(ctx context.Context) error {
 
 	if !f.isSupported(f.Tool) {
 		return fmt.Errorf("%q unsupported; supported tools are %v", f.Tool, f.supportedTools)
+	}
+
+	err := f.checkWriteMode()
+	if err != nil {
+		return err
 	}
 
 	toolPath, err := exec.LookPath(f.Tool)
@@ -129,6 +169,43 @@ func (f *Flash) Init(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// writeModeDescriptions says in a few words what each write mode does, for Help.
+//
+//nolint:gochecknoglobals // a fixed lookup table, never written
+var writeModeDescriptions = map[writeMode]string{
+	writeAuto:  "erase and program only the sectors that differ from the image",
+	writeBatch: "erase the whole chip, then program the whole image",
+	writeProg:  "program without erasing; the chip must already be erased",
+}
+
+// checkWriteMode reports a WriteMode that is set for a tool other than dpcmd, or
+// that names no write mode of dpcmd.
+func (f *Flash) checkWriteMode() error {
+	if f.WriteMode == "" {
+		return nil
+	}
+
+	base := filepath.Base(f.Tool)
+	if base != dpcmdTool {
+		return fmt.Errorf("writemode is only for %s; %s always writes with -w", dpcmdTool, base)
+	}
+
+	if _, ok := dpcmdWriteFlags[writeMode(f.WriteMode)]; !ok {
+		return fmt.Errorf("writemode %q unknown; want %q, %q or %q", f.WriteMode, writeAuto, writeBatch, writeProg)
+	}
+
+	return nil
+}
+
+// writeMode returns the configured write mode of dpcmd, writeAuto if none is set.
+func (f *Flash) writeMode() writeMode {
+	if f.WriteMode == "" {
+		return writeAuto
+	}
+
+	return writeMode(f.WriteMode)
 }
 
 func (f *Flash) isSupported(tool string) bool {
@@ -263,7 +340,7 @@ func execute(ctx context.Context, sesh module.Session, tool string, args ...stri
 
 // cmdline returns the arg list for the wrapped flash tool to read or write image.
 // flashrom/flashprog use: -p <programmer> -r/-w <file>.
-// dpcmd uses: -r/-u <file> [--device <n>].
+// dpcmd uses: [--device <n>] -r/-u/-z/-p <file>, the write flag after the write mode.
 func (f *Flash) cmdline(operation op, image string) []string {
 	base := filepath.Base(f.Tool)
 
@@ -278,8 +355,7 @@ func (f *Flash) cmdline(operation op, image string) []string {
 
 		switch operation {
 		case opWrite:
-			// dpcmd uses -u (update: erase then program) instead of -w
-			args = append(args, "-u", image)
+			args = append(args, dpcmdWriteFlags[f.writeMode()], image)
 		case opRead:
 			args = append(args, "-r", image)
 		}
