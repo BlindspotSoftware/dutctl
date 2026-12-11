@@ -80,7 +80,7 @@ func TestTUI(t *testing.T) {
 		term.screen.waitMatch(t, fmt.Sprintf("%q on the screen", wants), screen.shows(wants...))
 	}
 
-	wait(agt.addr+" · 2 devices", "esc hosts")
+	wait(agt.addr+"#"+agt.pin+" · 2 devices", "esc hosts")
 
 	term.write(t, "demo-board power on\r")
 	wait("● demo-board power on", "⎿ done", "demo-board ›", "› power · ")

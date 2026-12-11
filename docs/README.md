@@ -28,6 +28,9 @@ Run without arguments on a terminal, dutctl opens a TUI (terminal user interface
 commands, fetching each level from the agent, and remembers your recent devices in a history file of its own; see
 [dutctl-tui.md](./dutctl-tui.md). In a pipe or a script, a bare dutctl lists the devices.
 
+dutctl speaks TLS to the agent and checks the key the agent shows: pinned in the address, or trusted on first use as
+ssh does. [agent-keys.md](./agent-keys.md) explains a refusal and when to connect without TLS.
+
 ## DUT Agent (DA)
 The DUT Agent is a service designed to run on a single board computer, which can handle the wiring to the DUT (power
 control, reset, flasher, serial console, etc.) The specifics and supported operation for the wired DUTs are feed to the

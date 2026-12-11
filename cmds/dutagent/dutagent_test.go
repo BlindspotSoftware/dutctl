@@ -11,15 +11,22 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+	"github.com/BlindspotSoftware/dutctl/internal/rpc"
 	"github.com/BlindspotSoftware/dutctl/pkg/dut"
 	"github.com/BlindspotSoftware/dutctl/pkg/module"
+	relaypb "github.com/BlindspotSoftware/dutctl/protobuf/gen/dutctl/relay/v1alpha1"
+	"github.com/BlindspotSoftware/dutctl/protobuf/gen/dutctl/relay/v1alpha1/relayv1alpha1connect"
 )
 
 // runAgent runs the agent with args, in a state directory of its own, until it
@@ -167,21 +174,43 @@ func TestNoPlaceForAKeyLeavesTheAgentWithoutOne(t *testing.T) {
 }
 
 // completeAddrs gives both addresses the default port, so the agent listens on
-// and registers the completed address.
+// and registers the completed address. It refuses a dutserver address that
+// neither pins a key nor names http://: the agent has nobody to ask whether to
+// trust a key.
 func TestCompleteAddrs(t *testing.T) {
-	agt := &agent{address: "0.0.0.0", server: "dutserver"}
+	pin := "sha256:" + strings.Repeat("A", 43)
 
-	err := agt.completeAddrs()
-	if err != nil {
-		t.Fatalf("completeAddrs = %v, want nil", err)
+	tests := []struct {
+		server  string
+		want    string
+		wantErr bool
+	}{
+		{server: "dutserver#" + pin, want: "dutserver:2024#" + pin},
+		{server: "http://dutserver", want: "http://dutserver:2024"},
+		{server: "dutserver", wantErr: true},
 	}
 
-	if want := "0.0.0.0:2024"; agt.address != want {
-		t.Errorf("address = %q, want %q", agt.address, want)
-	}
+	for _, tt := range tests {
+		t.Run(tt.server, func(t *testing.T) {
+			agt := &agent{address: "0.0.0.0", server: tt.server}
 
-	if want := "dutserver:2024"; agt.server != want {
-		t.Errorf("server = %q, want %q", agt.server, want)
+			err := agt.completeAddrs()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("completeAddrs = %v, want error: %t", err, tt.wantErr)
+			}
+
+			if tt.wantErr {
+				return
+			}
+
+			if want := "0.0.0.0:2024"; agt.address != want {
+				t.Errorf("address = %q, want %q", agt.address, want)
+			}
+
+			if agt.server != tt.want {
+				t.Errorf("server = %q, want %q", agt.server, tt.want)
+			}
+		})
 	}
 }
 
@@ -222,7 +251,7 @@ func TestStopSignalDuringStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := runAgent(t, "-c", cfg, "-server", "127.0.0.1:1")
+	got := runAgent(t, "-c", cfg, "-server", "http://127.0.0.1:1")
 	if got != 0 {
 		t.Errorf("exit code = %d, want 0", got)
 	}
@@ -253,7 +282,7 @@ func TestStopSignalDuringRegistration(t *testing.T) {
 	}()
 
 	started := time.Now()
-	got := runAgent(t, "-c", filepath.Join("testdata", "valid_config.yaml"), "-server", ln.Addr().String())
+	got := runAgent(t, "-c", filepath.Join("testdata", "valid_config.yaml"), "-server", "http://"+ln.Addr().String())
 
 	if got != 0 {
 		t.Errorf("exit code = %d, want 0", got)
@@ -261,6 +290,63 @@ func TestStopSignalDuringRegistration(t *testing.T) {
 
 	if took := time.Since(started); took > registerTimeout/2 {
 		t.Errorf("the startup took %v, want the stop signal to end the registration well within registerTimeout", took)
+	}
+}
+
+// recordingRelay is a RelayService that passes on the address each agent
+// registers.
+type recordingRelay struct {
+	relayv1alpha1connect.UnimplementedRelayServiceHandler
+
+	addrs chan string
+}
+
+func (r recordingRelay) Register(
+	_ context.Context, req *connect.Request[relaypb.RegisterRequest],
+) (*connect.Response[relaypb.RegisterResponse], error) {
+	r.addrs <- req.Msg.GetAddress()
+
+	return connect.NewResponse(&relaypb.RegisterResponse{}), nil
+}
+
+// An agent with a key registers its address with the pin, so dutserver dials it
+// over TLS and checks the key; an agent without one registers its address
+// alone.
+func TestRegistrationPinsTheKey(t *testing.T) {
+	relay := recordingRelay{addrs: make(chan string, 1)}
+
+	mux := http.NewServeMux()
+	mux.Handle(relayv1alpha1connect.NewRelayServiceHandler(relay))
+
+	srv := httptest.NewUnstartedServer(mux)
+	srv.Config.Protocols = new(http.Protocols)
+	srv.Config.Protocols.SetUnencryptedHTTP2(true)
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+
+	key, err := rpc.LoadKey()
+	if err != nil {
+		t.Fatalf("LoadKey() = %v", err)
+	}
+
+	for _, agentKey := range []*rpc.Key{key, nil} {
+		agt := &agent{address: "127.0.0.1:2024", server: "http://" + srv.Listener.Addr().String(), key: agentKey}
+
+		err := agt.registerWithServer(context.Background())
+		if err != nil {
+			t.Fatalf("registerWithServer() = %v", err)
+		}
+
+		want := "127.0.0.1:2024"
+		if agentKey != nil {
+			want += "#" + agentKey.Pin()
+		}
+
+		if got := <-relay.addrs; got != want {
+			t.Errorf("registered %q, want %q", got, want)
+		}
 	}
 }
 

@@ -34,7 +34,9 @@ The same pin, read from the key file:
 echo sha256:$(sudo openssl pkey -in /var/lib/dutagent/.local/state/dutctl/key.pem -pubout -outform DER | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d =)
 ```
 
-An upgrade does not restart a running `dutagent`: restart it, then read the pin. The key stays when the package is removed, purged or installed again, as everything under `/var/lib/dutagent` does, so the worker keeps its pin. Keep the file when you set a worker up anew, and put it back owned by the `dutagent` user with mode 0400. When you copy the system of one worker to another, delete the key from the copy, not on the worker you copy from, so that each creates a key of its own. Run `dutagent` by hand as the `dutagent` user only: under another user, such as root, it finds another `HOME` and creates another key. The commands `dutagent` runs, such as a shell command in its configuration, run as the same user and can read the key.
+Give users the address with the pin, `worker#sha256:...`, so dutctl checks the key from the first connection on; see [docs/agent-keys.md](../docs/agent-keys.md).
+
+An upgrade does not restart a running `dutagent`: restart it, then read the pin. The key stays when the package is removed, purged or installed again, as everything under `/var/lib/dutagent` does, so the worker keeps its pin. Keep the file when you set a worker up anew, and put it back owned by the `dutagent` user with mode 0400: with a new key, every client that knows the old one fails until it takes the new pin. When you copy the system of one worker to another, delete the key from the copy, not on the worker you copy from, so that each creates a key of its own. Run `dutagent` by hand as the `dutagent` user only: under another user, such as root, it finds another `HOME` and creates another key. The commands `dutagent` runs, such as a shell command in its configuration, run as the same user and can read the key.
 
 
 ## `packaging/dutagent.sysusers`

@@ -486,7 +486,7 @@ func TestServeAbortsRunAdmittedWhileDraining(t *testing.T) {
 	sigs := make(chan os.Signal, 1)
 	stop, code := startServe(agt, sigs)
 
-	client := rpc.NewDeviceClient(agt.address)
+	client := rpc.NewDeviceClient("http://"+agt.address, nil) // the agent has no key
 
 	// Wait until the service answers.
 	for deadline := time.Now().Add(5 * time.Second); ; {

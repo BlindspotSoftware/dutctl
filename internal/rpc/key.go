@@ -21,6 +21,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/BlindspotSoftware/dutctl/internal/statedir"
@@ -123,6 +124,24 @@ func pinOf(spki []byte) string {
 	sum := sha256.Sum256(spki)
 
 	return pinPrefix + base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// validPin reports whether pin is one pinOf could return. Its hash has the
+// length of an encoded SHA-256 sum and decodes strictly, so no other spelling
+// of a hash, not even one with a line break in it, passes for its pin.
+func validPin(pin string) bool {
+	hash, ok := strings.CutPrefix(pin, pinPrefix)
+	if !ok {
+		return false
+	}
+
+	if len(hash) != base64.RawURLEncoding.EncodedLen(sha256.Size) {
+		return false
+	}
+
+	sum, err := base64.RawURLEncoding.Strict().DecodeString(hash)
+
+	return err == nil && len(sum) == sha256.Size
 }
 
 // newKey makes the certificate for signer, with a random serial number.
