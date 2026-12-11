@@ -21,7 +21,9 @@ import (
 // fakeFlashprogScript stands in for flashprog, called as "-p <programmer> -r|-w <image>".
 // It records the image path in <dir>/<programmer>.path. A write copies the image to
 // <dir>/<programmer>.flashed, a read writes "chip of <programmer>" into it. The
-// programmer "fail" makes it fail, "hang" makes it run until it is stopped. While
+// programmer "fail" makes it fail, "hang" makes it run until it is stopped. The
+// programmer "slow" prints "probing chip" and waits until <dir>/release exists, and
+// "progress" prints a line, 50 progress updates as dpcmd does, and a line. While
 // <dir>/barrier exists, it waits until the tools of the programmers "a" and "b" both
 // run, so their runs overlap.
 const fakeFlashprogScript = `#!/bin/sh
@@ -32,6 +34,24 @@ touch "$dir/$programmer.started"
 case $programmer in
 fail) echo "fake failure"; exit 1 ;;
 hang) exec sleep 60 ;;
+slow)
+	echo "probing chip"
+	tries=0
+	until [ -e "$dir/release" ]; do
+		tries=$((tries + 1))
+		[ $tries -gt 1000 ] && exit 2
+		sleep 0.01
+	done
+	;;
+progress)
+	printf 'Detecting chip\n'
+	i=0
+	while [ $i -lt 50 ]; do
+		i=$((i + 1))
+		printf '%%ss elapsed\r' $i
+	done
+	printf '\nAutomatic program OK\n'
+	;;
 esac
 if [ -e "$dir/barrier" ]; then
 	tries=0
@@ -213,6 +233,87 @@ func TestRunRemovesImageWhenCancelled(t *testing.T) {
 	}
 
 	assertRemoved(t, tmp)
+}
+
+// printSession passes everything printed to prints, so a test sees it while Run runs.
+type printSession struct {
+	mock.Session
+
+	prints chan string
+}
+
+func (s *printSession) Print(a ...any)                 { s.prints <- fmt.Sprint(a...) }
+func (s *printSession) Printf(format string, a ...any) { s.prints <- fmt.Sprintf(format, a...) }
+func (s *printSession) Println(a ...any)               { s.prints <- fmt.Sprintln(a...) }
+
+func TestRunShowsOutputWhileToolRuns(t *testing.T) {
+	tool, dir, _ := setupFakeFlashprog(t)
+	ctx := t.Context()
+
+	f := &Flash{Tool: tool, Programmer: "slow"}
+	sesh := &printSession{
+		Session: mock.Session{RequestedFileResponse: strings.NewReader("image")},
+		prints:  make(chan string, 100),
+	}
+	result := make(chan error, 1)
+
+	go func() { result <- f.Run(ctx, sesh, "write", "image.bin") }()
+
+	timeout := time.After(10 * time.Second)
+
+	for printed := ""; printed != "probing chip\n"; {
+		select {
+		case printed = <-sesh.prints:
+		case <-timeout:
+			t.Fatal("the output of the tool did not arrive while the tool ran")
+		}
+	}
+
+	err := os.WriteFile(filepath.Join(dir, "release"), nil, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("run did not return after the tool was released")
+	}
+}
+
+// A tool that ends its progress updates with '\r' must not flood the client: of a
+// quick burst, only the first update and the final state reach it.
+func TestRunThrottlesProgress(t *testing.T) {
+	tool, _, _ := setupFakeFlashprog(t)
+
+	f := &Flash{Tool: tool, Programmer: "progress"}
+	sesh := &printSession{
+		Session: mock.Session{RequestedFileResponse: strings.NewReader("image")},
+		prints:  make(chan string, 100),
+	}
+
+	err := f.Run(t.Context(), sesh, "write", "image.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	close(sesh.prints)
+
+	var prints []string
+	for p := range sesh.prints {
+		prints = append(prints, p)
+	}
+
+	// The first print is the command line, the last one the success message.
+	got := prints[1 : len(prints)-1]
+	want := []string{"Detecting chip\n", "1s elapsed\n", "50s elapsed\n", "Automatic program OK\n"}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("printed %q, want %q", got, want)
+	}
 }
 
 func TestCmdline(t *testing.T) {
