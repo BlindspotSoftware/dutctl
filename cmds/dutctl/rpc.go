@@ -93,7 +93,7 @@ func (ac agentClient) listDevices(ctx context.Context) ([]output.DeviceEntry, er
 	devices := make([]output.DeviceEntry, 0, len(res.Msg.GetDevices()))
 
 	for _, info := range res.Msg.GetDevices() {
-		entry := output.DeviceEntry{Name: info.GetName()}
+		entry := output.DeviceEntry{Name: info.GetName(), Desc: info.GetDesc()}
 
 		if lock := info.GetLock(); lock != nil {
 			entry.Locked = true
@@ -219,7 +219,7 @@ func (ac agentClient) unlockDevice(ctx context.Context, device string, force boo
 }
 
 func (app *application) commandsRPC(ctx context.Context, device string) error {
-	commands, err := app.agent().deviceCommands(ctx, device)
+	commands, err := app.agent().commandEntries(ctx, device)
 	if err != nil {
 		return err
 	}
@@ -239,6 +239,23 @@ func (app *application) commandsRPC(ctx context.Context, device string) error {
 
 // deviceCommands returns the names of device's commands.
 func (ac agentClient) deviceCommands(ctx context.Context, device string) ([]string, error) {
+	entries, err := ac.commandEntries(ctx, device)
+	if err != nil {
+		return nil, err
+	}
+
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name)
+	}
+
+	return names, nil
+}
+
+// commandEntries returns device's commands with their descriptions. An agent
+// older than command_infos sends only the names; its commands then have no
+// description.
+func (ac agentClient) commandEntries(ctx context.Context, device string) ([]output.CommandEntry, error) {
 	ctx, cancel := context.WithTimeout(ctx, unaryTimeout)
 	defer cancel()
 
@@ -247,7 +264,23 @@ func (ac agentClient) deviceCommands(ctx context.Context, device string) ([]stri
 		return nil, err
 	}
 
-	return res.Msg.GetCommands(), nil
+	if infos := res.Msg.GetCommandInfos(); len(infos) > 0 {
+		entries := make([]output.CommandEntry, 0, len(infos))
+		for _, info := range infos {
+			entries = append(entries, output.CommandEntry{Name: info.GetName(), Desc: info.GetDesc()})
+		}
+
+		return entries, nil
+	}
+
+	names := res.Msg.GetCommands()
+
+	entries := make([]output.CommandEntry, 0, len(names))
+	for _, name := range names {
+		entries = append(entries, output.CommandEntry{Name: name})
+	}
+
+	return entries, nil
 }
 
 func (app *application) detailsRPC(ctx context.Context, device, command, keyword string) error {

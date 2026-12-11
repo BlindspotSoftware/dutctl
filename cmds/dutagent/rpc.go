@@ -90,7 +90,7 @@ func (a *rpcService) List(
 	infos := make([]*pb.DeviceInfo, 0, len(names))
 
 	for _, name := range names {
-		info := &pb.DeviceInfo{Name: name}
+		info := &pb.DeviceInfo{Name: name, Desc: a.devices[name].Desc}
 
 		// StatusAll already collapses to the effective hold, so a busy device
 		// never reads as free: a reservation surfaces with its expiry, while a
@@ -145,8 +145,17 @@ func (a *rpcService) Commands(
 		return nil, e
 	}
 
+	// CmdNames found the device, and every name it returned is one of its commands.
+	dev := a.devices[device]
+	infos := make([]*pb.CommandInfo, 0, len(cmds))
+
+	for _, name := range cmds {
+		infos = append(infos, &pb.CommandInfo{Name: name, Desc: dev.Cmds[name].Desc})
+	}
+
 	res := connect.NewResponse(&pb.CommandsResponse{
-		Commands: cmds,
+		Commands:     cmds,
+		CommandInfos: infos,
 	})
 
 	l.Info("request finished")

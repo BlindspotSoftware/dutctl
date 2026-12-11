@@ -29,10 +29,12 @@ import (
 type fakeDeviceServiceClient struct {
 	listDevices []string
 	listLocks   map[string]*pb.LockState // the lock List reports per device name
+	listDescs   map[string]string        // the description List reports per device name
 	listErr     error
 	listCalls   int
 
 	commands      []string
+	commandInfos  []*pb.CommandInfo // nil, as from an agent older than command_infos, sends only commands
 	commandsErr   error
 	commandsCalls []string
 
@@ -91,7 +93,7 @@ func (f *fakeDeviceServiceClient) List(
 
 	devices := make([]*pb.DeviceInfo, 0, len(f.listDevices))
 	for _, name := range f.listDevices {
-		devices = append(devices, &pb.DeviceInfo{Name: name, Lock: f.listLocks[name]})
+		devices = append(devices, &pb.DeviceInfo{Name: name, Lock: f.listLocks[name], Desc: f.listDescs[name]})
 	}
 
 	return connect.NewResponse(&pb.ListResponse{Devices: devices}), nil
@@ -112,7 +114,7 @@ func (f *fakeDeviceServiceClient) Commands(
 		return nil, f.commandsErr
 	}
 
-	return connect.NewResponse(&pb.CommandsResponse{Commands: f.commands}), nil
+	return connect.NewResponse(&pb.CommandsResponse{Commands: f.commands, CommandInfos: f.commandInfos}), nil
 }
 
 func (f *fakeDeviceServiceClient) Details(
