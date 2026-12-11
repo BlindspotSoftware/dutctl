@@ -174,6 +174,32 @@ func TestSwitchInit(t *testing.T) {
 	}
 }
 
+func TestSwitchInitRejectsPinOutOfRange(t *testing.T) {
+	for _, pin := range []Pin{58, 64, 255} {
+		s := Switch{Pin: pin, backendParser: mockBackend}
+
+		if err := s.Init(context.Background()); err == nil {
+			t.Errorf("Init accepted pin %d", pin)
+		}
+
+		if s.gpio != nil {
+			t.Errorf("pin %d: Init touched the backend before rejecting the pin", pin)
+		}
+	}
+}
+
+func TestSwitchInitAcceptsHighestPin(t *testing.T) {
+	s := Switch{Pin: maxPin, backendParser: mockBackend}
+
+	if err := s.Init(context.Background()); err != nil {
+		t.Fatalf("Init rejected pin %d: %v", maxPin, err)
+	}
+
+	if !s.gpio.(*MockGpio).LowCalled {
+		t.Errorf("pin %d: Init did not drive the pin to off", maxPin)
+	}
+}
+
 func TestSwitchDeinit(t *testing.T) {
 	tests := []struct {
 		name       string
