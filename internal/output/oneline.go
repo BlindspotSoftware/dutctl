@@ -133,9 +133,9 @@ func formatDataValue(data interface{}, separator string) string {
 	switch dataValue := data.(type) {
 	case string:
 		return formatQuotedString(dataValue, separator)
-	case []string:
+	case []string, []CommandEntry:
 		// Join array elements with a pipe
-		joined := strings.Join(dataValue, "|")
+		joined := strings.Join(listNames(dataValue), "|")
 
 		return formatQuotedString(joined, separator)
 	case []byte:
@@ -160,6 +160,24 @@ func formatDataValue(data interface{}, separator string) string {
 		// Convert anything else to string
 		return formatQuotedString(fmt.Sprintf("%v", dataValue), separator)
 	}
+}
+
+// listNames returns the elements of a []string, or the names of a
+// []CommandEntry: a command list is its names on one line, as it was before
+// commands had descriptions.
+func listNames(list interface{}) []string {
+	if commands, ok := list.([]CommandEntry); ok {
+		names := make([]string, 0, len(commands))
+		for _, c := range commands {
+			names = append(names, c.Name)
+		}
+
+		return names
+	}
+
+	names, _ := list.([]string)
+
+	return names
 }
 
 // deviceEntryString renders a DeviceEntry as a compact token for single-line

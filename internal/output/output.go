@@ -6,6 +6,7 @@
 package output
 
 import (
+	"encoding/json"
 	"io"
 	"os"
 )
@@ -63,7 +64,26 @@ type DeviceEntry struct {
 	Name      string
 	Locked    bool
 	Owner     string
-	ExpiresAt int64 // Unix seconds, 0 means no expiry.
+	ExpiresAt int64  // Unix seconds, 0 means no expiry.
+	Desc      string // The device's description, empty if it has none.
+}
+
+// CommandEntry describes a command for TypeCommandList output. The structured
+// formats render it as its bare name, so a command list stays the list of
+// strings that scripts parse; only the text output shows the description.
+type CommandEntry struct {
+	Name string
+	Desc string // The command's description, empty if it has none.
+}
+
+// MarshalJSON renders e as its name; see [CommandEntry].
+func (e CommandEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(e.Name)
+}
+
+// MarshalYAML renders e as its name; see [CommandEntry].
+func (e CommandEntry) MarshalYAML() (interface{}, error) {
+	return e.Name, nil
 }
 
 // FileTransfer describes a file sent to or received from the agent for

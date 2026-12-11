@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/BlindspotSoftware/dutctl/internal/style"
 )
@@ -209,15 +210,66 @@ func (f *TextFormatter) writeDeviceListTo(content Content, writer io.Writer) {
 	// Print metadata before content
 	f.writeMetadata(content, writer)
 
+	rows := make([]listRow, 0, len(devices))
+
 	for _, device := range devices {
+		row := listRow{name: device.Name, desc: device.Desc}
 		if device.Locked {
-			// The device name is the payload; the lock note is secondary context,
-			// so it is muted (gray).
-			annotation := style.Colorize(f.useColor, style.Gray, LockAnnotation(device))
-			fmt.Fprintf(writer, "- %s%s\n", device.Name, annotation)
-		} else {
-			fmt.Fprintf(writer, "- %s\n", device.Name)
+			row.note = LockAnnotation(device)
 		}
+
+		rows = append(rows, row)
+	}
+
+	f.writeListTo(writer, rows)
+}
+
+// listBullet starts each line of a list, and descGap separates the widest name
+// and note from the description column.
+const (
+	listBullet = "- "
+	descGap    = "  "
+)
+
+// listRow is one line of a device or command list: the name, an optional note
+// right after it and an optional description.
+type listRow struct {
+	name string
+	note string // Secondary context such as the lock state, printed muted.
+	desc string
+}
+
+// writeListTo writes rows as bullet points, "- name note", followed by the
+// description. The descriptions start in one column, and the further lines of
+// a multi-line description are indented to it. A list without descriptions
+// looks as it did before lists had them.
+func (f *TextFormatter) writeListTo(writer io.Writer, rows []listRow) {
+	width := 0
+
+	for _, row := range rows {
+		if row.desc != "" {
+			width = max(width, utf8.RuneCountInString(row.name+row.note))
+		}
+	}
+
+	for _, row := range rows {
+		line := listBullet + row.name
+		if row.note != "" {
+			// The name is the payload; the note is secondary context, so it is
+			// muted (gray).
+			line += style.Colorize(f.useColor, style.Gray, row.note)
+		}
+
+		desc := strings.TrimSpace(row.desc)
+		if desc == "" {
+			fmt.Fprintln(writer, line)
+
+			continue
+		}
+
+		gap := strings.Repeat(" ", width-utf8.RuneCountInString(row.name+row.note)) + descGap
+		indent := "\n" + strings.Repeat(" ", len(listBullet)+width+len(descGap))
+		fmt.Fprintln(writer, line+gap+strings.ReplaceAll(desc, "\n", indent))
 	}
 }
 
@@ -271,16 +323,22 @@ func (f *TextFormatter) writeFileTransferTo(content Content, writer io.Writer) {
 
 // writeCommandListTo formats and writes a list of commands with bullet points.
 func (f *TextFormatter) writeCommandListTo(content Content, writer io.Writer) {
-	if commands, ok := content.Data.([]string); ok {
-		// Print metadata before content
-		f.writeMetadata(content, writer)
-
-		for _, cmd := range commands {
-			fmt.Fprintf(writer, "- %s\n", cmd)
-		}
-	} else {
+	commands, ok := content.Data.([]CommandEntry)
+	if !ok {
 		f.writeGeneralTo(content, writer)
+
+		return
 	}
+
+	// Print metadata before content
+	f.writeMetadata(content, writer)
+
+	rows := make([]listRow, 0, len(commands))
+	for _, cmd := range commands {
+		rows = append(rows, listRow{name: cmd.Name, desc: cmd.Desc})
+	}
+
+	f.writeListTo(writer, rows)
 }
 
 // writeVersionTo formats and writes version information.

@@ -24,9 +24,14 @@ func newFetchFake(expires int64) *fakeDeviceServiceClient {
 	return &fakeDeviceServiceClient{
 		listDevices: []string{"free", "held"},
 		listLocks:   map[string]*pb.LockState{"held": {Owner: "bob@desk", ExpiresAt: expires}},
+		listDescs:   map[string]string{"held": "Pi 4 test rig"},
 		commands:    []string{"power", "console"},
-		details:     "power on|off",
-		lock:        &pb.LockState{Owner: "ada@lab", ExpiresAt: expires},
+		commandInfos: []*pb.CommandInfo{
+			{Name: "power", Desc: "Switch the board's power"},
+			{Name: "console"},
+		},
+		details: "power on|off",
+		lock:    &pb.LockState{Owner: "ada@lab", ExpiresAt: expires},
 	}
 }
 
@@ -43,7 +48,10 @@ func TestAgentClientFetchers(t *testing.T) {
 		t.Fatalf("listDevices: %v", err)
 	}
 
-	wantDevices := []output.DeviceEntry{{Name: "free"}, {Name: "held", Locked: true, Owner: "bob@desk", ExpiresAt: expires}}
+	wantDevices := []output.DeviceEntry{
+		{Name: "free"},
+		{Name: "held", Locked: true, Owner: "bob@desk", ExpiresAt: expires, Desc: "Pi 4 test rig"},
+	}
 	if !slices.Equal(devices, wantDevices) {
 		t.Errorf("listDevices = %v, want %v", devices, wantDevices)
 	}
@@ -51,6 +59,12 @@ func TestAgentClientFetchers(t *testing.T) {
 	commands, err := ac.deviceCommands(ctx, "held")
 	if err != nil || !slices.Equal(commands, fake.commands) {
 		t.Errorf("deviceCommands = %v, %v, want %v", commands, err, fake.commands)
+	}
+
+	entries, err := ac.commandEntries(ctx, "held")
+	wantEntries := []output.CommandEntry{{Name: "power", Desc: "Switch the board's power"}, {Name: "console"}}
+	if err != nil || !slices.Equal(entries, wantEntries) {
+		t.Errorf("commandEntries = %v, %v, want %v", entries, err, wantEntries)
 	}
 
 	details, err := ac.commandDetails(ctx, "held", "power", "help")
@@ -81,6 +95,19 @@ func TestAgentClientFetchers(t *testing.T) {
 
 	if want := []string{"ada@lab", "ada@lab"}; !slices.Equal(fake.users, want) {
 		t.Errorf("user headers of Lock and Unlock = %q, want %q", fake.users, want)
+	}
+}
+
+// An agent older than command_infos sends only the command names; the
+// commands then have no description.
+func TestCommandEntriesFromAnOlderAgent(t *testing.T) {
+	ac := agentClient{client: &fakeDeviceServiceClient{commands: []string{"power", "console"}}}
+
+	entries, err := ac.commandEntries(context.Background(), "held")
+	want := []output.CommandEntry{{Name: "power"}, {Name: "console"}}
+
+	if err != nil || !slices.Equal(entries, want) {
+		t.Errorf("commandEntries = %v, %v, want %v", entries, err, want)
 	}
 }
 
@@ -149,13 +176,16 @@ func TestUnaryRPCsRenderTheFetchedData(t *testing.T) {
 	server := output.MetaServer
 	want := []output.Content{
 		{
-			Type:     output.TypeDeviceList,
-			Data:     []output.DeviceEntry{{Name: "free"}, {Name: "held", Locked: true, Owner: "bob@desk", ExpiresAt: expires}},
+			Type: output.TypeDeviceList,
+			Data: []output.DeviceEntry{
+				{Name: "free"},
+				{Name: "held", Locked: true, Owner: "bob@desk", ExpiresAt: expires, Desc: "Pi 4 test rig"},
+			},
 			Metadata: map[string]string{server: "lab:2024", output.MetaMsg: "List Response"},
 		},
 		{
 			Type:     output.TypeCommandList,
-			Data:     []string{"power", "console"},
+			Data:     []output.CommandEntry{{Name: "power", Desc: "Switch the board's power"}, {Name: "console"}},
 			Metadata: map[string]string{server: "lab:2024", output.MetaMsg: "Commands Response", output.MetaDevice: "held"},
 		},
 		{

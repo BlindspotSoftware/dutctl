@@ -26,6 +26,7 @@ message ListResponse {
 message DeviceInfo {
   string name = 1;
   LockState lock = 2; // Unset when the device is not locked.
+  string desc = 3; // The device's description from the agent's configuration, empty if it has none.
 }
 
 // LockState describes the lock state of a device. The enclosing DeviceInfo
@@ -45,7 +46,14 @@ message CommandsRequest {
 
 // CommandsResponse is sent by the agent in response to a CommandsRequest.
 message CommandsResponse {
-  repeated string commands = 1;
+  repeated string commands = 1; // The command names, in the same order as command_infos.
+  repeated CommandInfo command_infos = 2;
+}
+
+// CommandInfo describes a single command of a device.
+message CommandInfo {
+  string name = 1;
+  string desc = 2; // The command's description from the agent's configuration, empty if it has none.
 }
 
 // DetailsRequest is sent by the client to request further information for specific

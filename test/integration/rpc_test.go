@@ -30,19 +30,42 @@ func TestRPCListsDevicesAndCommands(t *testing.T) {
 		res := agt.dutctl(t, args...)
 		mustSucceed(t, res)
 
-		if want := "- agent\n- demo-board\n"; res.stdout != want {
-			t.Errorf("dutctl %v listed %q, want %q", args, res.stdout, want)
+		if got, want := listedNames(res.stdout), "agent demo-board"; got != want {
+			t.Errorf("dutctl %v listed %q, want %q:\n%s", args, got, want, res.stdout)
+		}
+
+		// Each device is followed by the description from the configuration.
+		if !strings.Contains(res.stdout, "- demo-board  A simulated board with a power line") {
+			t.Errorf("dutctl %v lacks the description of demo-board:\n%s", args, res.stdout)
 		}
 	}
 
 	res := agt.dutctl(t, "demo-board")
 	mustSucceed(t, res)
 
-	if want := "- console\n- flash\n- power\n- protect\n- reboot\n- unprotect\n- update\n"; res.stdout != want {
-		t.Errorf("the commands of demo-board are %q, want %q", res.stdout, want)
+	if got, want := listedNames(res.stdout), "console flash power protect reboot unprotect update"; got != want {
+		t.Errorf("the commands of demo-board are %q, want %q:\n%s", got, want, res.stdout)
+	}
+
+	if !strings.Contains(res.stdout, "- protect    Write-protect the flash, so that no image can be written to it\n") {
+		t.Errorf("the commands of demo-board lack the description of protect:\n%s", res.stdout)
 	}
 
 	mustFail(t, agt.dutctl(t, "nowhere"), 1, `"nowhere"`)
+}
+
+// listedNames returns the names of a device or command list in the text
+// output, the first word of each "- " line, separated by spaces.
+func listedNames(stdout string) string {
+	var names []string
+
+	for line := range strings.Lines(stdout) {
+		if rest, ok := strings.CutPrefix(line, "- "); ok {
+			names = append(names, strings.Fields(rest)[0])
+		}
+	}
+
+	return strings.Join(names, " ")
 }
 
 func TestRPCHelp(t *testing.T) {
@@ -64,6 +87,14 @@ func TestRPCHelp(t *testing.T) {
 
 	if !strings.Contains(res.stdout, "image: The firmware image on your machine") {
 		t.Errorf("the help of update lacks its argument:\n%s", res.stdout)
+	}
+
+	// A command's help starts with its description.
+	res = agt.dutctl(t, "demo-board", "protect", "help")
+	mustSucceed(t, res)
+
+	if !strings.HasPrefix(res.stdout, "Write-protect the flash, so that no image can be written to it\n\n") {
+		t.Errorf("the help of protect does not start with its description:\n%s", res.stdout)
 	}
 
 	mustFail(t, agt.dutctl(t, "demo-board", "nothing", "help"), 1, `"nothing"`)

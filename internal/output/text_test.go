@@ -465,3 +465,61 @@ func TestHumanBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteDeviceListWithDescriptions(t *testing.T) {
+	stdout := &bytes.Buffer{}
+	formatter := newTextFormatter(Config{Stdout: stdout, Stderr: &bytes.Buffer{}, NoColor: true})
+
+	formatter.WriteContent(Content{
+		Type: TypeDeviceList,
+		Data: []DeviceEntry{
+			{Name: "rig", Locked: true, Owner: "bob@host", Desc: "Pi 4 B\nwired to J3"},
+			{Name: "spare-board", Desc: "Spare"},
+			{Name: "plain"},
+		},
+	})
+
+	// The descriptions start in one column, after the lock note; the second
+	// line of a description is indented to it, and a device without one ends
+	// after its name.
+	want := `- rig [in use by "bob@host"]  Pi 4 B
+                              wired to J3
+- spare-board                 Spare
+- plain
+`
+	if got := stdout.String(); got != want {
+		t.Errorf("device list output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestWriteCommandList(t *testing.T) {
+	tests := []struct {
+		name string
+		data []CommandEntry
+		want string
+	}{
+		{
+			name: "without descriptions",
+			data: []CommandEntry{{Name: "power"}, {Name: "console"}},
+			want: "- power\n- console\n",
+		},
+		{
+			name: "with descriptions",
+			data: []CommandEntry{{Name: "protect", Desc: "Switch write protection on"}, {Name: "console"}, {Name: "fw", Desc: "Flash"}},
+			want: "- protect  Switch write protection on\n- console\n- fw       Flash\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stdout := &bytes.Buffer{}
+			formatter := newTextFormatter(Config{Stdout: stdout, Stderr: &bytes.Buffer{}, NoColor: true})
+
+			formatter.WriteContent(Content{Type: TypeCommandList, Data: tt.data})
+
+			if got := stdout.String(); got != tt.want {
+				t.Errorf("command list output = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

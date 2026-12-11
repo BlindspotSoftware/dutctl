@@ -202,9 +202,21 @@ func (c *Command) ModuleArgs(runtimeArgs []string) ([][]string, error) {
 	return result, nil
 }
 
-// HelpText returns the help string of the passthrough module.
-// If no passthrough module exists, returns an overview of all modules.
+// HelpText returns the command's description, if it has one, followed by the
+// help string of the passthrough module. If no passthrough module exists, the
+// description is followed by an overview of all modules.
 func (c *Command) HelpText() string {
+	help := c.moduleHelp()
+	if c.Desc == "" {
+		return help
+	}
+
+	return c.Desc + "\n\n" + help
+}
+
+// moduleHelp returns the help string of the passthrough module or, without one,
+// an overview of all modules and the command's declared arguments.
+func (c *Command) moduleHelp() string {
 	for _, mod := range c.Modules {
 		if mod.Config.Passthrough {
 			return mod.Help()
