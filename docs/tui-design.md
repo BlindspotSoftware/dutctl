@@ -599,7 +599,7 @@ LOC as built, the estimate in brackets.
 | `tui_view.go` | breadcrumb + input box, `╎` help block, footer (keys + status), help overlay, width degradation, theme tokens and style builder | 699 (~260) |
 | `tui_line.go` | the Enter resolver per level, pending tokens, keyword parsing via `parseLockDuration`/`parseUnlockArgs` | 219 (~90) |
 | `tui_run.go` | `runCmd` (implements `tea.ExecCommand`), header/result/hint rendering, console hook, `runOutcome` classification by connect code, `switchWriter` | 373 (~200) |
-| `tui_history.go` | `historyPath()`, `readHistory`, `appendHistory` (+ trim), projections | 280 (~130) |
+| `tui_history.go` | `readHistory`, `appendHistory` (+ trim), projections; the path from `internal/statedir` | 280 (~130) |
 | `tui_flush_linux.go`, `tui_flush_darwin.go`, `tui_flush_other.go` (§13, 24) | `discardInput(fd)` | 15 + 19 + 11 (2 × ~12) |
 | **new total** | | **3 090 (~1 250)** |
 
@@ -724,7 +724,7 @@ Styles, key tables and the help text are built in functions or are `const` (`goc
 
 - `tui_line_test.go`: the resolver per level: `power on` at commands; `demo-board power on` at devices → `Commands` with pending `power on`; `demo-board power on` at hosts with `demo-board` recent → `List` then `Commands` then run; `lab:2024` at hosts → connect; `lock 2h`, `unlock force`, `power help`; a bad duration → local `✗`, no RPC.
 - `tui_menu_test.go`: case-insensitive substring filter; cursor clamping and section skipping; paging windows; stack restore on Esc; `view(width)` golden strings at 100 and 60 (`-no-color`); no rendered line exceeds the width at 100/60/39; Ascii profile → no `ESC` in `View()`.
-- `tui_history_test.go`: path from `XDG_STATE_HOME`, `HOME`, neither; append + trim at 1 001 → 500; projections distinct and newest-first; malformed and short lines skipped; `raw` flag; file mode `0600`; missing `HOME` → empty history, no error.
+- `tui_history_test.go`: append + trim at 1 001 → 500; projections distinct and newest-first; malformed and short lines skipped; `raw` flag; file mode `0600`; no path → empty history, no error. The path from `XDG_STATE_HOME`, `HOME` or neither is tested in `internal/statedir`.
 - `tui_test.go` (model driven by `Update`/`View`, fetchers faked as func fields): start → Enter host → devices with annotations; filter `demo` → one row; Enter → commands, names before descriptions, descriptions fill in from `detailsMsg`; Enter on a Commands row → `power ` in the line, never an `Exec`; Enter on the line → an `Exec` Cmd; Enter on a Recent row → `Exec`; landing table for `nil`, `errInterrupted`, every connect code of §4 (level, line, cursor, refresh flags, history written or not); the TUI-context-done case quits; Esc chain restores cursors; `ctrl+c` clear → arm → quit within 2 s, not after; `ctrl+d` quits on empty, deletes otherwise; `?` toggles the overlay and any key closes it; `ctrl+r` re-issues the level's Cmd; stale `seq` dropped; `Unavailable` from `List` → hosts with `unreachable`.
 - `dutctl_test.go`: `opensTUI()` table (tty/non-tty × format × `TERM`); `TestDispatch` gains "no args, pipe → list" (unchanged) and, in a `_linux_test.go`, "no args, pty console, text → the `tui` seam is called, `listCalls == 0`".
 - `rpc_test.go`: the five fetchers return data and errors (fake client extended with configurable `Commands`/`Details`/`Lock` responses); the print wrappers emit the same `output.Content` as before.

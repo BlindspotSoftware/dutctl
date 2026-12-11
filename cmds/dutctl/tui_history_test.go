@@ -12,28 +12,6 @@ import (
 	"time"
 )
 
-func TestHistoryPath(t *testing.T) {
-	tests := []struct {
-		name, state, home, want string
-	}{
-		{"state home", "/state", "/home/ada", "/state/dutctl/history"},
-		{"home", "", "/home/ada", "/home/ada/.local/state/dutctl/history"},
-		{"relative state home is ignored", "state", "/home/ada", "/home/ada/.local/state/dutctl/history"},
-		{"neither", "", "", ""},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("XDG_STATE_HOME", tt.state)
-			t.Setenv("HOME", tt.home)
-
-			if got := historyPath(); got != tt.want {
-				t.Errorf("historyPath() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 // Lines it cannot parse are skipped, missing columns are empty, extra ones
 // ignored; a missing file is an empty history.
 func TestReadHistory(t *testing.T) {
