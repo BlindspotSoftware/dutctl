@@ -99,6 +99,8 @@ message. Either timeout would cut a long run, or one that is slow to print.
   to the device while a cancelled module has not returned.
 - [ADR-0032](0032-stop-the-agent-in-stages.md): how stop signals reach
   running commands.
+- [ADR-0043](0043-serve-tls-beside-cleartext-http-2-on-one-port.md): the dial
+  bound covers the TLS handshake too.
 - [docs/dutagent-shutdown.md](../dutagent-shutdown.md): which signal a tool
   gets and when, and how long a lost connection takes to notice.
 

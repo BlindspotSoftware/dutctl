@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"slices"
@@ -23,6 +24,7 @@ import (
 	"github.com/BlindspotSoftware/dutctl/internal/keyword"
 	"github.com/BlindspotSoftware/dutctl/internal/output"
 	"github.com/BlindspotSoftware/dutctl/internal/rpc"
+	"github.com/BlindspotSoftware/dutctl/internal/statedir"
 	"github.com/BlindspotSoftware/dutctl/internal/style"
 	"github.com/charmbracelet/colorprofile"
 
@@ -180,8 +182,9 @@ type model struct {
 	commands []string
 	help     map[string]string // per command of the device, as it arrives
 	hist     history
-	// unreachable marks the hosts the last call could not reach.
-	unreachable map[string]bool
+	// unreachable marks the hosts the last call failed to connect to, with
+	// the note of their row.
+	unreachable map[string]string
 
 	input textinput.Model
 	menu  menu
@@ -225,10 +228,10 @@ func newModel(tuiCtx context.Context, app *application, diag *switchWriter) *mod
 		dark:     true,
 		width:    startWidth,
 		height:   startHeight,
-		hist:     readHistory(historyPath()),
+		hist:     readHistory(statedir.Path("history")),
 		help:     map[string]string{},
 
-		unreachable: map[string]bool{},
+		unreachable: map[string]string{},
 		spin:        spinner.New(spinner.WithSpinner(spinner.MiniDot)),
 		menu:        menu{prefer: rowRecentDevice},
 	}
@@ -748,7 +751,7 @@ func (m *model) onDevices(msg devicesMsg) tea.Cmd {
 	m.devices = msg.entries
 
 	if !msg.visit {
-		return nil
+		return m.flushLog
 	}
 
 	m.level, m.host, m.device = levelDevices, msg.host, ""
@@ -762,6 +765,8 @@ func (m *model) onDevices(msg devicesMsg) tea.Cmd {
 
 	cmds := []tea.Cmd{
 		m.print("\n" + m.ink.paint(style.Cyan, "●") + " " + strong(msg.host) + m.ink.paint(style.Gray, " · "+count)),
+		// A key trusted on first use shows with the devices, not after a run.
+		m.flushLog,
 		m.record(histEntry{at: m.now(), host: msg.host}),
 	}
 
@@ -863,16 +868,24 @@ func (m *model) fetchFailed(host string, err error) tea.Cmd {
 	m.pending, m.typedAhead = nil, nil
 
 	if connect.CodeOf(err) == connect.CodeUnavailable {
-		m.toHosts(host)
+		m.toHosts(host, err)
 	}
 
-	return m.printFailure(userFacingError(err, host))
+	return tea.Sequence(m.printFailure(userFacingError(err, host)), m.flushLog)
 }
 
-// toHosts goes to the hosts level, with host marked as unreachable and
-// highlighted.
-func (m *model) toHosts(host string) {
-	m.unreachable[host] = true
+// flushLog prints the warnings logged since the last flush above the prompt,
+// after what the commands before it in a sequence printed.
+func (m *model) flushLog() tea.Msg {
+	m.app.logHandler.Flush()
+
+	return nil
+}
+
+// toHosts goes to the hosts level, with host marked as unreachable for err
+// and highlighted.
+func (m *model) toHosts(host string, err error) {
+	m.unreachable[host] = unreachableNote(err)
 	m.level, m.host, m.device = levelHosts, "", ""
 	m.menu = menu{prefer: rowRecentDevice}
 	m.menu.choose(rowHost, host)
@@ -1063,7 +1076,7 @@ func (m *model) land(result outcome, run *runCmd) tea.Cmd {
 
 		return m.fetchDevices(m.host, false)
 	case outcomeUnreachable:
-		m.toHosts(run.ac.addr)
+		m.toHosts(run.ac.addr, run.err)
 
 		return nil
 	case outcomeDone, outcomeInterrupted, outcomeAborted, outcomeOther:
@@ -1173,11 +1186,27 @@ func (m *model) hostRows() []row {
 
 // hostRow is a host's row; one the last call could not reach says so.
 func (m *model) hostRow(host, note string) row {
-	if m.unreachable[host] {
-		return row{kind: rowHost, name: host, note: "unreachable · enter retries", glyph: "✗", tone: toneError}
+	if why, ok := m.unreachable[host]; ok {
+		return row{kind: rowHost, name: host, note: why, glyph: "✗", tone: toneError}
 	}
 
 	return row{kind: rowHost, name: host, note: note}
+}
+
+// unreachableNote is the note of a host's row that a call could not reach for
+// err. Retrying helps neither an agent with another key, nor one without TLS,
+// nor a known_agents dutctl cannot read.
+func unreachableNote(err error) string {
+	switch {
+	case errors.Is(err, rpc.ErrWrongKey):
+		return "another key · see above"
+	case errors.Is(err, http.ErrSchemeMismatch):
+		return "no TLS · see above"
+	case errors.Is(err, errKnownAgents):
+		return "key unchecked · see above"
+	default:
+		return "unreachable · enter retries"
+	}
 }
 
 // deviceRows are a host's devices with their lock states.

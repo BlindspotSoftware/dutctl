@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0043
 date: 2024-08-13
 ---
 
@@ -64,6 +64,9 @@ the proto: `buf lint`, then `buf generate`. No CI job runs buf yet.
 
 ## More information
 
+- Superseded by [ADR-0043](0043-serve-tls-beside-cleartext-http-2-on-one-port.md),
+  which serves TLS beside h2c on the same port and carries over the rest of
+  this decision.
 - [internal/rpc](../../internal/rpc): the client and server setup.
 - [ADR-0001](0001-split-dut-control-into-an-agent-and-a-thin-client.md): the client-agent split that this
   protocol serves.

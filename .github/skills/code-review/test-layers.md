@@ -15,6 +15,7 @@ result. A test goes into the lowest layer that can show the behavior.
 | The `module.Session` contract, the session broker, console framing | `internal/dutagent/session`, `cmds/dutagent/run_test.go` | `TestSession…`, through the demo modules; a new or changed Session feature also gets a demo module use and a row in `pkg/module/demo/README.md` | — |
 | RPC handlers, locks and reservations, side-by-side runs | `cmds/dutagent`, `internal/rpc`, `internal/dutagent/locker` | `TestRPC…` | — |
 | The version check between client and agent | `internal/rpc`, `internal/compat` | — (the harness builds both binaries at one version) | — |
+| TLS beside h2c, the agent's key, pins and `known_agents` | `internal/rpc`, `cmds/dutctl`, `cmds/dutagent`, `cmds/exp/dutserver` | `TestRPC…`, dutctl against dutagent over TLS and over `http://` | — |
 | Client flags, terminal and raw mode, Ctrl-C and the escape key | `cmds/dutctl`, with `internal/test/pty` for a terminal | flags through `dutctl` (`TestRPC…`); terminal, raw mode and keys through `startOnTerminal` | — |
 | Packaging, installing on the tester, a client reaching the agent over the network | — | — | the hardware workflow |
 | A bug fix, also of a race, a hang or a lifetime bug | a test of the fix in the lowest layer that shows it | | |
@@ -28,4 +29,6 @@ Sources:
 - https://github.com/BlindspotSoftware/dutctl/blob/main/test/integration/harness_test.go
 - https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0011-build-and-test-every-commit-of-a-pull-request.md#more-information
 - https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0020-test-dutctl-on-real-hardware-in-firmwareci.md#more-information
+- https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0043-serve-tls-beside-cleartext-http-2-on-one-port.md#confirmation
+- https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0044-authenticate-agents-by-the-key-they-create.md#confirmation
 - https://github.com/BlindspotSoftware/dutctl/blob/main/pkg/module/demo/README.md#what-the-modules-show

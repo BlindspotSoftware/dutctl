@@ -31,7 +31,9 @@ here.
 The tester starts dutagent with a systemd unit of its own, which runs it as
 root and reads the configuration from `/etc/dutctl.yaml`. It takes precedence
 over the example unit the package installs, so the example unit's user,
-hardening and device list are not tested here yet.
+hardening and device list are not tested here yet. The unit sets `HOME`: under
+it dutagent keeps its key, and without it serves cleartext only, which the
+pre-stage refuses.
 
 ### One test per hardware feature, shared setup on the DUT
 Each hardware feature gets its own test file, so a failure names the feature

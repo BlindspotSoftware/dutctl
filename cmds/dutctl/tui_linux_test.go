@@ -241,7 +241,7 @@ func (s *tuiTerm) quit(t *testing.T) {
 func startAtBoard(t *testing.T, agent *tuiAgent) (*tuiTerm, string) {
 	t.Helper()
 
-	addr := serveAgent(t, agent).Listener.Addr().String()
+	addr := "http://" + serveAgent(t, agent).Listener.Addr().String()
 	term := startTUI(t, "-s", addr)
 
 	term.waitFor(t, "● "+addr+" · 1 device", addr+" ›")
@@ -298,7 +298,7 @@ func TestTUITerminalRunAndConsole(t *testing.T) {
 // The warnings of a run follow its output on lines of their own, also after
 // output that did not end its line.
 func TestTUITerminalWarningsAfterOutput(t *testing.T) {
-	addr := serveAgent(t, newTUIAgent(nil)).Listener.Addr().String()
+	addr := "http://" + serveAgent(t, newTUIAgent(nil)).Listener.Addr().String()
 	term := startTUI(t, "-log", "warn", "-s", addr)
 
 	term.waitFor(t, addr+" ›")
@@ -363,7 +363,7 @@ func TestTUITerminalRefusedRun(t *testing.T) {
 func TestTUITerminalUnreachableAgent(t *testing.T) {
 	agent := newTUIAgent(nil)
 	srv := serveAgent(t, agent)
-	addr := srv.Listener.Addr().String()
+	addr := "http://" + srv.Listener.Addr().String()
 	term := startTUI(t, "-s", addr)
 
 	term.waitFor(t, addr+" ›")

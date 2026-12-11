@@ -141,7 +141,7 @@ command end by itself:
 
 ```sh
 set -eu
-U="ci-${CI_JOB_ID:?}@runner"; A=agent.lab:2024
+U="ci-${CI_JOB_ID:?}@runner"; A='agent.lab:2024#sha256:...'  # the agent's pin
 dutctl -s "$A" -u "$U" dev lock 1h
 trap 'dutctl -s "$A" -u "$U" dev unlock || true' EXIT
 dutctl -s "$A" -u "$U" dev serial -t 3m -- expect 'login:' > serial.log 2>&1 &

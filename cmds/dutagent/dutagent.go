@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -34,10 +35,11 @@ import (
 const (
 	addressInfo = `Address to run the agent on in the format: address[:port], the port defaults to ` + rpc.DefaultPort +
 		`; an empty address as in :port means all interfaces`
+	serverInfo = `Optional DUT Server to register with in the format: address[:port]#pin, with the pin the server logs, ` +
+		`or http://address[:port] for a server without TLS; the port defaults to ` + rpc.DefaultPort
 	configPathInfo  = `Path to DUT configuration file`
 	checkConfigInfo = `Only validate the provided DUT configuration, not starting the service`
 	dryRunInfo      = `Only run the initialization phase of the modules, not start the (includes validation of the configuration)`
-	serverInfo      = `Optional DUT Server to register with in the format: address[:port], the port defaults to ` + rpc.DefaultPort
 	versionInfo     = `Print version information and exit`
 	logLevelInfo    = `Log level: debug, info, warn, or error`
 	logJSONInfo     = `Emit logs as JSON instead of human-readable text`
@@ -81,6 +83,7 @@ type agent struct {
 
 	// state
 	config            config
+	key               *rpc.Key // nil without a place to keep it: the agent serves cleartext only
 	modulesNeedDeinit bool
 	locks             *locker.Locker
 }
@@ -139,7 +142,9 @@ func (agt *agent) cleanup(ctx context.Context, code exitCode) {
 // completeAddrs gives the agent's own address and the dutserver's
 // rpc.DefaultPort where they name no port. The agent does so at the start,
 // before the modules take their time to initialize, so a malformed address
-// fails at once, and so it registers the address it listens on.
+// fails at once, and so it registers the address it listens on. The
+// dutserver's address must pin its key or name http://: the agent has nobody
+// to ask whether to trust a key.
 func (agt *agent) completeAddrs() error {
 	addr, err := rpc.ListenAddr(agt.address)
 	if err != nil {
@@ -155,6 +160,11 @@ func (agt *agent) completeAddrs() error {
 	server, err := rpc.DialAddr(agt.server)
 	if err != nil {
 		return fmt.Errorf("-server: %w", err)
+	}
+
+	if !strings.Contains(server, "#") && !strings.HasPrefix(server, "http://") {
+		return fmt.Errorf("-server: %q pins no key: append the pin dutserver logs, as in %s#sha256:..., "+
+			"or write http:// for a server without TLS", agt.server, agt.server)
 	}
 
 	agt.server = server
@@ -176,6 +186,21 @@ func (agt *agent) loadConfig() error {
 	}
 
 	return nil
+}
+
+// loadKey loads the key the agent serves TLS with, which it creates on its
+// first start. Without a place to keep it, the agent serves cleartext only.
+func (agt *agent) loadKey() error {
+	var err error
+
+	agt.key, err = rpc.LoadKey()
+	if errors.Is(err, rpc.ErrNoKeyPlace) {
+		slog.Warn("serving cleartext only", "err", err)
+
+		return nil
+	}
+
+	return err
 }
 
 // printInitErr extracts and pretty-prints the details of a moduleInitError
@@ -210,22 +235,35 @@ func (agt *agent) startRPCService(ctx context.Context, service *rpcService) erro
 	)
 	mux.Handle(path, handler)
 
-	return rpc.ListenAndServe(ctx, agt.address, mux)
+	return rpc.ListenAndServe(ctx, agt.address, agt.key, mux)
 }
 
 func (agt *agent) registerWithServer(ctx context.Context) error {
 	slog.Info("registering with server", "server", agt.server)
 
+	// With the pin, dutserver dials the agent over TLS and checks its key; an
+	// agent without a key registers its address alone.
+	address := agt.address
+	if agt.key != nil {
+		address += "#" + agt.key.Pin()
+	}
+
 	client := rpc.NewRelayClient(agt.server)
 	req := connect.NewRequest(&relaypb.RegisterRequest{
 		Devices: agt.config.Devices.Names(),
-		Address: agt.address,
+		Address: address,
 	})
 
 	ctx, cancel := context.WithTimeout(ctx, registerTimeout)
 	defer cancel()
 
 	_, err := client.Register(ctx, req)
+	if errors.Is(err, http.ErrSchemeMismatch) {
+		hostPort, _, _ := strings.Cut(agt.server, "#")
+
+		return fmt.Errorf("registering with server %q failed: it serves no TLS, write -server http://%s", agt.server, hostPort)
+	}
+
 	if err != nil {
 		return fmt.Errorf("registering with server %q failed: %w", agt.server, err)
 	}
@@ -291,6 +329,16 @@ func (agt *agent) start() {
 	} else if err != nil {
 		slog.Error("loading config failed", "err", err)
 		agt.cleanup(ctx, exit1)
+	}
+
+	// The key is the service's, so a dry run creates none; loading it before
+	// the modules initialize fails a broken key at once.
+	if !agt.dryRun {
+		err = agt.loadKey()
+		if err != nil {
+			slog.Error("loading the key failed", "err", err)
+			agt.cleanup(ctx, exit1)
+		}
 	}
 
 	// initCtx is the parent of every module's Init context. It ends with the first

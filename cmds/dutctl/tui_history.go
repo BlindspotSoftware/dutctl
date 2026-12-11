@@ -41,22 +41,6 @@ type history struct {
 	entries []histEntry
 }
 
-// historyPath returns where the history lives: $XDG_STATE_HOME/dutctl/history,
-// by default under $HOME/.local/state, or "" without either.
-func historyPath() string {
-	dir := os.Getenv("XDG_STATE_HOME")
-	if !filepath.IsAbs(dir) {
-		home := os.Getenv("HOME")
-		if home == "" {
-			return ""
-		}
-
-		dir = filepath.Join(home, ".local", "state")
-	}
-
-	return filepath.Join(dir, "dutctl", "history")
-}
-
 // readHistory reads the history at path. A missing or unreadable file is an
 // empty history; a line it cannot parse is skipped.
 func readHistory(path string) history {
