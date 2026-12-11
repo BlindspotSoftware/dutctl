@@ -10,8 +10,8 @@ mistake here does not fail one command: it blocks a run forever, keeps a device 
 ends the agent with every run on it. Review every new goroutine, channel operation, lock and timer
 here with care: what ends it, and what happens to it when the run is torn down. The decisions in
 force here are ADR-0007, ADR-0017, ADR-0021, ADR-0025, ADR-0027, ADR-0029, ADR-0031, ADR-0032,
-ADR-0035, ADR-0036 and ADR-0040; GEN-1, GEN-2 and GEN-3 say when a change needs a new or
-superseding ADR or is breaking.
+ADR-0035, ADR-0036, ADR-0040, ADR-0043 and ADR-0044; GEN-1, GEN-2 and GEN-3 say when a change
+needs a new or superseding ADR or is breaking.
 
 ## Session and channels
 
