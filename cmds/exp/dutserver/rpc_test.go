@@ -7,16 +7,22 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"connectrpc.com/connect"
 	"golang.org/x/mod/semver"
 
 	"github.com/BlindspotSoftware/dutctl/internal/buildinfo"
+	"github.com/BlindspotSoftware/dutctl/protobuf/gen/dutctl/v1/dutctlv1connect"
 
 	relaypb "github.com/BlindspotSoftware/dutctl/protobuf/gen/dutctl/relay/v1alpha1"
+	pb "github.com/BlindspotSoftware/dutctl/protobuf/gen/dutctl/v1"
 )
 
 // TestRegisterAgentAddr verifies that Register stores an agent's address with
@@ -56,6 +62,67 @@ func TestRegisterAgentAddr(t *testing.T) {
 				t.Errorf("registered address = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// stubAgent answers Commands and Details with empty lists.
+type stubAgent struct {
+	dutctlv1connect.UnimplementedDeviceServiceHandler
+}
+
+func (stubAgent) Commands(
+	context.Context,
+	*connect.Request[pb.CommandsRequest],
+) (*connect.Response[pb.CommandsResponse], error) {
+	return connect.NewResponse(&pb.CommandsResponse{}), nil
+}
+
+func (stubAgent) Details(
+	context.Context,
+	*connect.Request[pb.DetailsRequest],
+) (*connect.Response[pb.DetailsResponse], error) {
+	return connect.NewResponse(&pb.DetailsResponse{}), nil
+}
+
+// TestForwardsReuseTheAgentsClient verifies that the calls dutserver forwards
+// to the devices of one agent share one connection to it.
+func TestForwardsReuseTheAgentsClient(t *testing.T) {
+	var conns atomic.Int32
+
+	mux := http.NewServeMux()
+	mux.Handle(dutctlv1connect.NewDeviceServiceHandler(stubAgent{}))
+
+	srv := httptest.NewUnstartedServer(mux)
+	srv.Config.Protocols = new(http.Protocols)
+	srv.Config.Protocols.SetHTTP1(true)
+	srv.Config.Protocols.SetUnencryptedHTTP2(true)
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			conns.Add(1)
+		}
+	}
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	s := &rpcService{agents: make(map[string]*agent)}
+	reg := connect.NewRequest(&relaypb.RegisterRequest{Address: srv.Listener.Addr().String(), Devices: []string{"a", "b"}})
+
+	if _, err := s.Register(t.Context(), reg); err != nil {
+		t.Fatalf("Register() = %v, want nil", err)
+	}
+
+	for _, device := range []string{"a", "b", "a"} {
+		if _, err := s.Commands(t.Context(), connect.NewRequest(&pb.CommandsRequest{Device: device})); err != nil {
+			t.Fatalf("Commands(%q) = %v, want nil", device, err)
+		}
+
+		if _, err := s.Details(t.Context(), connect.NewRequest(&pb.DetailsRequest{Device: device})); err != nil {
+			t.Fatalf("Details(%q) = %v, want nil", device, err)
+		}
+	}
+
+	if got := conns.Load(); got != 1 {
+		t.Errorf("connections to the agent = %d, want 1", got)
 	}
 }
 
