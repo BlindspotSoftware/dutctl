@@ -9,14 +9,10 @@ Links point to the ADR's Decision outcome.
 - **ADR-0001 Split DUT control into an agent and a thin client**
   → https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0001-split-dut-control-into-an-agent-and-a-thin-client.md#decision-outcome
   Governs `cmds/dutctl`, `cmds/dutagent`. Only dutagent knows the devices, their commands and the
-  modules behind them; dutctl asks the agent and keeps no state of its own. Every exchange between
-  dutctl and an agent starts with a dutctl request; the agent's registration with the experimental
-  dutserver is the only call an agent starts.
-- **ADR-0002 Speak gRPC over cleartext HTTP/2 with connect-go**
-  → https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0002-speak-grpc-over-cleartext-http-2-with-connect-go.md#decision-outcome
-  Governs `protobuf/`, `internal/rpc`, `go.mod`. connect-go, not grpc-go, with the gRPC protocol
-  over h2c on plain `net/http` servers. After a `.proto` change, run buf lint and buf generate and
-  commit the generated code under `protobuf/gen`.
+  modules behind them; dutctl asks the agent and knows nothing of the devices. Of its own it keeps
+  the TUI history and the keys of the agents it reached over TLS (ADR-0044). Every exchange
+  between dutctl and an agent starts with a dutctl request; the agent's registration with the
+  experimental dutserver is the only call an agent starts.
 - **ADR-0004 Compile modules into the agent behind a Session**
   → https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0004-compile-modules-into-the-agent-behind-a-session.md#decision-outcome
   Governs `pkg/module`, `cmds/dutagent/modules.go`. A module is a Go package under
@@ -66,6 +62,33 @@ Links point to the ADR's Decision outcome.
   confirmed the file or with the reason it failed; the module keeps and closes its reader. A
   session carries one transfer at a time, and a second one while the first runs fails. The
   client writes a download to a temporary file and moves it into place once it is complete.
+- **ADR-0043 Serve TLS beside cleartext HTTP/2 on one port**
+  → https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0043-serve-tls-beside-cleartext-http-2-on-one-port.md#decision-outcome
+  Governs `protobuf/`, `internal/rpc`, `go.mod`. connect-go, not grpc-go, with the gRPC protocol
+  on plain `net/http` servers. After a `.proto` change, run buf lint and buf generate and commit
+  the generated code under `protobuf/gen`. dutagent and dutserver serve TLS 1.3 and cleartext,
+  h2c or HTTP/1.1, on one port: a connection whose first byte is 0x16 gets TLS, any other
+  cleartext. The server reads that byte on the connection's first read, in the HTTP server's
+  goroutine for it, never in `Accept`, so the header timeout bounds it; a server without a key
+  serves cleartext only. A client speaks TLS to an address without a scheme and h2c to one with
+  `http://`, each over a transport of its own: one transport for both sends TLS requests over an
+  open h2c connection. One dial bound covers the connection and its TLS handshake.
+- **ADR-0044 Authenticate agents by the key they create**
+  → https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0044-authenticate-agents-by-the-key-they-create.md#decision-outcome
+  Governs `internal/rpc`, `internal/statedir`, `cmds/dutctl`, `cmds/dutagent`,
+  `cmds/exp/dutserver`, `packaging/`. dutagent creates an ECDSA P-256 key in
+  `$XDG_STATE_HOME/dutctl/key.pem` on its first start and never replaces it; a key file it cannot
+  read or parse, or that others may read or write, ends the start. dutserver uses the same file.
+  No flag, and `-check-config` and `-dry-run` create no key. Without a place for the key, no
+  state directory or one it cannot create the key in, the server warns and serves h2c only. The
+  server logs the pin as `pin` in the line that names its address. Every address of an agent or
+  dutserver goes through `rpc.DialAddr`: `[http://]host[:port][#<pin>]`, with a pin after
+  `http://` and any other scheme refused. Over TLS the client checks only the key of the first
+  certificate, after the handshake and before any request is sent. Without a pin, dutctl trusts
+  a key on first use in `known_agents`, where the first line for an address decides, and a line
+  it cannot parse or a file it cannot read fails the check; an address with a pin never touches
+  the file. dutagent and dutserver never trust on first use. dutserver dials an agent that
+  registered a pin over TLS, one without over h2c. Callers stay unauthenticated (ADR-0026).
 
 ## Configuration and command line
 
@@ -198,7 +221,8 @@ Links point to the ADR's Decision outcome.
   Governs `cmds/dutagent`, `internal/rpc/identity.go`, `internal/auth`. The interceptor
   `rpc.NewIdentifier` resolves the caller once per request into an `auth.Identity` on the context;
   handlers read it with `auth.FromContext` and never look at headers. Restricting `unlock force`
-  and keeping locks across restarts wait for authenticated callers.
+  and keeping locks across restarts wait for authenticated callers; agents are authenticated by
+  their key (ADR-0044), callers not yet.
 - **ADR-0029 Run the Run RPC as straight-line code**
   → https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0029-run-the-run-rpc-as-straight-line-code.md#decision-outcome
   Governs `cmds/dutagent/run.go`, `internal/dutagent/locker`. `run` receives the command, finds it
@@ -285,6 +309,7 @@ Links point to the ADR's Decision outcome.
 
 ## Superseded: never cite as current
 
+- ADR-0002 Speak gRPC over cleartext HTTP/2 with connect-go: superseded by ADR-0043.
 - ADR-0003 Run a command over one bidirectional stream: superseded by ADR-0040.
 - ADR-0006 Drive the Run handler with a generic state machine: superseded by ADR-0029.
 - ADR-0012 Make the CLIs, config and RPC stable with v1.0.0: superseded by ADR-0028.
