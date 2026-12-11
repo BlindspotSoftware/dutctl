@@ -90,6 +90,11 @@ func (b *Button) Help() string {
 }
 
 func (b *Button) Init(ctx context.Context) error {
+	err := b.Pin.validate()
+	if err != nil {
+		return err
+	}
+
 	b.gpio = b.backendParser(b.Backend)
 
 	log.FromContext(ctx).Debug(fmt.Sprintf("initializing pin %d to idle", b.Pin))
