@@ -31,7 +31,10 @@ As a proof of concept, this implementation has several limitations that would ne
 - **No Agent Health Monitoring:** Lacks handshake or keep-alive mechanisms for registered agents.
 - **Limited Error Handling:** Error recovery in network failure scenarios is minimal.
 - **No Load Balancing:** Does not support multiple server instances or load balancing.
-- **No TLS Configuration:** Communication is not secured by default.
+- **No Authentication at Registration:** Anyone who reaches the server can register devices. The server speaks TLS
+  with its key and checks the key of each agent that registers its pin; one without a pin it dials over cleartext, see
+  [agent-keys.md](../../../docs/agent-keys.md). It refuses an agent that registers its devices again, with a new key or
+  not, until the server restarts. Update the server before its agents: an older one refuses an address with a pin.
 
 ## Demo
 
@@ -51,13 +54,16 @@ In `T1` start the DUT Server with default settings:
 ./dutserver
 ```
 
+It logs the pin of its key, `pin=sha256:...`, next to the address it listens on. Started by the same user, the agents
+below use the same key, so the pin is the same for all of them.
+
 ### Registering Devices
 
-Start a first agent in `T3` using a basic example configuration with one device and set the optional `-server` flag to register with the running DUT Server:
+Start a first agent in `T3` using a basic example configuration with one device and set the optional `-server` flag to register with the running DUT Server, with the server's pin:
 
 ```bash
 # Configure the agent to connect to the server
-./dutagent -a localhost:2025 -c ./cmds/exp/contrib/config-1.yaml -server localhost:2024
+./dutagent -a localhost:2025 -c ./cmds/exp/contrib/config-1.yaml -server 'localhost:2024#sha256:...'
 
 ```
 
@@ -65,7 +71,7 @@ In `T4` start a second agent with different port and another basic example confi
 
 ```bash
 # Configure the agent to connect to the server
-./dutagent -a localhost:2026 -c ./cmds/exp/contrib/config-2.yaml -server localhost:2024
+./dutagent -a localhost:2026 -c ./cmds/exp/contrib/config-2.yaml -server 'localhost:2024#sha256:...'
 
 ```
 

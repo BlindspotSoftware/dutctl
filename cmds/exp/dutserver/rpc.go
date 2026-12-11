@@ -11,6 +11,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -46,7 +47,7 @@ func (a *agent) conn(ctx context.Context) dutctlv1connect.DeviceServiceClient {
 		// tying it to a single request's context would be a bug. A per-RPC
 		// deadline belongs on the call context passed to the forwarders.
 		log.FromContext(ctx).Debug("spawning client for agent", "agent", a.address)
-		a.client = rpc.NewDeviceClient(a.address)
+		a.client = rpc.NewDeviceClient(a.address, nil)
 	}
 
 	return a.client
@@ -294,8 +295,14 @@ func (s *rpcService) Run(
 
 	upstream.RequestHeader().Set(headers.Version, clientVersion)
 
-	// Forward the initial request to the DUT agent.
+	// Forward the initial request to the DUT agent. Connect reports a stream
+	// that failed, to an agent with another key for one, as io.EOF on Send;
+	// Receive tells why.
 	err = upstream.Send(downStreamRequest)
+	if errors.Is(err, io.EOF) {
+		_, err = upstream.Receive()
+	}
+
 	if err != nil {
 		l.Error("forwarding to agent failed", "agent", agent.address, "err", err)
 
@@ -555,10 +562,16 @@ func (s *rpcService) Register(
 	}
 
 	// The server dials the agent at the address it registers, so it needs a host;
-	// an agent listening on all interfaces registers none.
+	// an agent listening on all interfaces registers none. An agent with a key
+	// registers its pin, and the server dials it over TLS and checks the key; one
+	// without a pin is dialed over h2c.
 	addr, err := rpc.DialAddr(req.Msg.GetAddress())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("agent address: %w", err))
+	}
+
+	if !strings.Contains(addr, "#") && !strings.HasPrefix(addr, "http://") {
+		addr = "http://" + addr
 	}
 
 	if len(req.Msg.GetDevices()) == 0 {

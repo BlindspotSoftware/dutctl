@@ -52,6 +52,7 @@ func newAgentClient(addr, user string) agentClient {
 		user: user,
 		client: rpc.NewDeviceClient(
 			addr,
+			trustOnFirstUse,
 			connect.WithInterceptors(rpc.NewVersionAdvisor(buildinfo.Version)),
 		),
 	}

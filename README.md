@@ -74,6 +74,10 @@ go install github.com/BlindspotSoftware/dutctl/cmds/dutagent@v1.0.0-beta.2
    a device or a command, Esc to go up, ctrl+d to quit. In a pipe or a script it lists the devices as `dutctl list`
    does. See [docs/dutctl-tui.md](docs/dutctl-tui.md).
 
+   dutctl speaks TLS to the agent. On the first connection it trusts the agent's key and warns with the address that
+   pins it, `localhost:2024#sha256:...`; compare the pin with the one the agent logged. See
+   [docs/agent-keys.md](docs/agent-keys.md).
+
 ## Release Plan
 
 _dutctl_ is on its way to a stable v1.0.0. Before promising backwards compatibility, we use two pre-release phases

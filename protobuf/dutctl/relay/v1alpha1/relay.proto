@@ -17,7 +17,7 @@ service RelayService {
 // NOTE: This is an experimental service and may change in the future.
 message RegisterRequest {
   repeated string devices = 1; // List of devices the agent is connected to.
-  string address = 2; // Address of the agent sending the request.
+  string address = 2; // Address of the agent sending the request, host[:port], with #pin if it serves TLS.
 }
 
 // RegisterResponse is sent by the relay server in response to a successful RegisterRequest.

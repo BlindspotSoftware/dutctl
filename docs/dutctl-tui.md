@@ -79,7 +79,9 @@ A line is split at spaces, with no quoting, and read from where the prompt is:
 - at a host: `demo-board power on` enters the device and runs `power on`;
 - at the hosts: `lab:2024` connects; `demo-board power on` does all of it, when
   `demo-board` is a recent device. An address is dialled as you typed it, even
-  when a known host contains it: `tab` or `↓` picks the known one.
+  when a known host contains it: `tab` or `↓` picks the known one. It takes the
+  forms of `-s`: `lab#sha256:...` pins the agent's key, `http://lab` connects
+  without TLS; see [agent-keys.md](./agent-keys.md).
 
 Keys you type while the TUI waits for the agent are kept and act once its
 answer is in, so a line typed ahead runs whole; `esc` drops them with the call.
@@ -132,6 +134,11 @@ fixed:
 | no such command                         | the device, its commands fetched again          |
 | no such device                          | the host, its devices fetched again             |
 | cannot reach the agent                  | the hosts, that host marked `unreachable`       |
+| another key than dutctl trusts          | the hosts, that host marked `another key`       |
+| no TLS                                  | the hosts, that host marked `no TLS`            |
+| `known_agents` unreadable or broken     | the hosts, that host marked `key unchecked`     |
+
+A host you typed that was never reached has no row to mark.
 
 A refusal comes with a hint, such as `unlock force` for another user's
 reservation; see [device-access.md](./device-access.md).
@@ -141,10 +148,12 @@ reservation; see [device-access.md](./device-access.md).
 The TUI remembers the hosts and devices you entered and the lines the agent
 accepted, in `$XDG_STATE_HOME/dutctl/history`, by default
 `~/.local/state/dutctl/history`, readable by you only. It holds host
-addresses, device names and the lines you typed, which may name local files;
-nothing of it goes to the agent. A line the agent refused as unknown or wrong
-is not kept. Delete the file to forget everything. Without a home directory the
-TUI works without a history.
+addresses with their port and any pin, device names and the lines you typed,
+which may name local files; nothing of it goes to the agent. A line the
+agent refused as unknown or wrong is not kept. Delete the file to forget
+everything. Without a home directory the TUI works without a history. The keys
+dutctl trusted on first use are not in the history but in `known_agents`, see
+[agent-keys.md](./agent-keys.md).
 
 ## Exit
 

@@ -13,8 +13,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"connectrpc.com/connect"
@@ -78,11 +80,19 @@ format.
 When dutctl is run without any positional arguments on a terminal, it opens the
 TUI: a prompt that walks from hosts to devices to commands and runs them there.
 Elsewhere, or with a structured output format, it defaults to the list command.
+
+dutctl speaks TLS to the agent and checks its key. An address may pin the key,
+as in rpi#sha256:..., with the pin the agent logs at its start. Without a pin,
+dutctl trusts the key an agent shows first, warns, and keeps it in
+$XDG_STATE_HOME/dutctl/known_agents, by default under ~/.local/state; from then
+on it refuses another key. An agent that serves no TLS takes an address with
+http://, as in http://rpi.
 `
 
 // Usage strings for the command-line flags, shown in the OPTIONS section of dutctl -h.
 const (
-	serverAddrUsage   = `Address of the dutagent to connect to in the format: address[:port], the port defaults to ` + rpc.DefaultPort
+	serverAddrUsage = `Address of the dutagent to connect to in the format: [http://]address[:port][#pin], ` +
+		`the port defaults to ` + rpc.DefaultPort
 	outputFormatUsage = `Output format, text|json|yaml|oneline, default is text`
 	verboseUsage      = `Annotate output with connection/RPC context (metadata)`
 	noColorUsage      = `Disable colored output`
@@ -390,16 +400,28 @@ func (app *application) exit(err error) {
 
 // userFacingError renders err for display. For a connect RPC error it drops the
 // gRPC status-code prefix that err.Error() carries (e.g. "unavailable: ...") and
-// gives the common "agent unreachable" case a friendlier line; other errors —
-// including client-side ones like a bad command line or a missing local file —
-// render unchanged.
+// gives the common "agent unreachable" case a friendlier line; other errors,
+// including client-side ones like a bad command line or a missing local file,
+// render unchanged. A call that reached an agent with another key, or one
+// without TLS, says that instead.
 func userFacingError(err error, serverAddr string) string {
 	var connErr *connect.Error
 	if !errors.As(err, &connErr) {
 		return err.Error()
 	}
 
-	if connErr.Code() == connect.CodeUnavailable {
+	hostPort, _, pinned := strings.Cut(serverAddr, "#")
+
+	switch {
+	case errors.Is(err, rpc.ErrWrongKey), errors.Is(err, errKnownAgents):
+		return connErr.Message() // the check, without the request it failed
+	case errors.Is(err, http.ErrSchemeMismatch) && (pinned || knownAgent(serverAddr)):
+		return fmt.Sprintf("dutagent at %s answers without TLS, though dutctl knows its key: "+
+			"check that it runs a release with TLS; if it does, something else answers there", hostPort)
+	case errors.Is(err, http.ErrSchemeMismatch):
+		return fmt.Sprintf("dutagent at %s serves no TLS: it runs an older release, or has no place to keep a key; "+
+			"if its log shows no pin, connect to http://%s", serverAddr, serverAddr)
+	case connErr.Code() == connect.CodeUnavailable:
 		return fmt.Sprintf("cannot reach dutagent at %s (%s)", serverAddr, connErr.Message())
 	}
 

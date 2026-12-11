@@ -10,6 +10,8 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -160,6 +162,72 @@ func TestRPCReportsAnUnreachableAgent(t *testing.T) {
 	res.stderr = proc.stderr.String()
 
 	mustFail(t, res, 1, "cannot reach dutagent at "+addr)
+}
+
+// A client trusts the key an agent shows first and warns with the address that
+// pins it; it keeps the key, and the next call goes through without a word.
+func TestRPCTrustsAnAgentOnFirstUse(t *testing.T) {
+	t.Parallel()
+
+	agt := startAgent(t, repoFile(t, tour))
+
+	res := agt.dutctl(t, "-s", agt.addr, "list")
+	mustSucceed(t, res)
+
+	if !strings.Contains(res.stderr, "on first use") || !strings.Contains(res.stderr, agt.addr+"#"+agt.pin) {
+		t.Errorf("the first call warned %q, want the address with the agent's pin", res.stderr)
+	}
+
+	res = agt.dutctl(t, "-s", agt.addr, "list")
+	mustSucceed(t, res)
+
+	if res.stderr != "" {
+		t.Errorf("the next call said %q, want nothing", res.stderr)
+	}
+}
+
+// A client refuses an agent that shows another key than its address pins,
+// before a call reaches the agent.
+func TestRPCChecksAPinnedAgent(t *testing.T) {
+	t.Parallel()
+
+	agt := startAgent(t, repoFile(t, tour))
+	other := "sha256:" + strings.Repeat("A", 43)
+
+	res := agt.dutctl(t, "-s", agt.addr+"#"+other, "demo-board", "power", "on")
+	mustFail(t, res, 1, "wrong key: "+agt.addr+" shows the key "+agt.pin)
+
+	if strings.Contains(res.stderr, "cannot reach") {
+		t.Errorf("the refusal reads %q, want the key named, not an unreachable agent", res.stderr)
+	}
+
+	res = agt.dutctl(t, "demo-board", "power", "status")
+	mustSucceed(t, res)
+
+	if res.stdout != "The power line is off.\n" {
+		t.Errorf("after the refused call, the board says %q, want its power still off", res.stdout)
+	}
+}
+
+// A client that dials http:// reaches the agent over cleartext beside TLS: a
+// file goes to it, and its console takes the input of a pipe.
+func TestRPCServesCleartext(t *testing.T) {
+	t.Parallel()
+
+	agt := startAgent(t, repoFile(t, tour))
+	cleartext := "http://" + agt.addr
+
+	err := os.WriteFile(filepath.Join(agt.dir, "fw.bin"), []byte("firmware 2.0\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res := agt.dutctl(t, "-s", cleartext, "demo-board", "update", "fw.bin")
+	mustSucceed(t, res)
+
+	res = agt.dutctlInput(t, "version\r", "-s", cleartext, "demo-board", "console")
+	mustSucceed(t, res)
+	inOrder(t, res.stdout, "Booting fw.bin, 13 bytes", "version\r\nfw.bin, 13 bytes")
 }
 
 func TestRPCReportsAVersion(t *testing.T) {

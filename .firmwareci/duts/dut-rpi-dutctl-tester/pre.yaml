@@ -106,6 +106,16 @@ pre-stage:
     parameters:
       command: "for i in $(seq 1 50); do ss -ltn | grep -q ':[[attributes.DutagentPort]] ' && exit 0; sleep 0.2; done; echo 'dutagent never bound port [[attributes.DutagentPort]]'; exit 1"
 
+  # Without a HOME, dutagent has no place for its key and serves cleartext
+  # only; the tests dial it over TLS.
+  - cmd: shell
+    name: dutagent logs the pin of its key
+    transport: *transport_root
+    parameters:
+      command: "id=$(systemctl show -p InvocationID --value [[attributes.DutagentService]]); for i in $(seq 1 25); do journalctl _SYSTEMD_INVOCATION_ID=$id -o cat | grep -o 'sha256:[A-Za-z0-9_-]*' && exit 0; sleep 0.2; done"
+      expect:
+        - regex: "sha256:[A-Za-z0-9_-]{43}"
+
   # ==========================
   #  Test dutctl help command
   # ==========================

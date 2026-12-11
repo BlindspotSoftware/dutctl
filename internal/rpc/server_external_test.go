@@ -140,18 +140,19 @@ func loadKey(t *testing.T) *rpc.Key {
 	return key
 }
 
-// startServer runs ListenAndServe with key and a handler that answers with the
-// protocol of each request, and returns what its listening record names.
-func startServer(t *testing.T, key *rpc.Key) listening {
+// protoHandler answers with the protocol of each request.
+var protoHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	_, _ = io.WriteString(w, r.Proto)
+})
+
+// startServer runs ListenAndServe with key and handler, and returns what its
+// listening record names.
+func startServer(t *testing.T, key *rpc.Key, handler http.Handler) listening {
 	t.Helper()
 
 	records := make(chan listening, 1)
 	ctx, cancel := context.WithCancel(log.Into(context.Background(), slog.New(listeningHandler{records: records})))
 	t.Cleanup(cancel)
-
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, r.Proto)
-	})
 
 	served := make(chan error, 1)
 
@@ -227,7 +228,7 @@ func pinOf(state *tls.ConnectionState) string {
 func TestListenAndServeServesTLSAndCleartext(t *testing.T) {
 	key := loadKey(t)
 
-	rec := startServer(t, key)
+	rec := startServer(t, key, protoHandler)
 	if rec.pin != key.Pin() {
 		t.Errorf("logged pin %q, want %q", rec.pin, key.Pin())
 	}
@@ -257,7 +258,7 @@ func TestListenAndServeServesTLSAndCleartext(t *testing.T) {
 
 // A client that offers TLS 1.2 at most is refused.
 func TestListenAndServeRefusesTLS12(t *testing.T) {
-	rec := startServer(t, loadKey(t))
+	rec := startServer(t, loadKey(t), protoHandler)
 
 	transport := &http.Transport{
 		//nolint:gosec // the handshake fails on the version, before the certificate matters
@@ -280,7 +281,7 @@ func TestListenAndServeRefusesTLS12(t *testing.T) {
 // A client that connects and sends nothing does not hold up the others, with
 // or without TLS.
 func TestListenAndServeServesBesideASilentClient(t *testing.T) {
-	rec := startServer(t, loadKey(t))
+	rec := startServer(t, loadKey(t), protoHandler)
 
 	silent, err := net.Dial("tcp", rec.addr)
 	if err != nil {
@@ -299,7 +300,7 @@ func TestListenAndServeServesBesideASilentClient(t *testing.T) {
 
 // A server without a key serves cleartext only, and logs no pin.
 func TestListenAndServeWithoutKeyServesCleartextOnly(t *testing.T) {
-	rec := startServer(t, nil)
+	rec := startServer(t, nil, protoHandler)
 	if rec.pin != "" {
 		t.Errorf("logged pin %q, want none", rec.pin)
 	}

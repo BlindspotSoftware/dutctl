@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -22,6 +23,7 @@ import (
 
 	"charm.land/bubbles/v2/spinner"
 	"connectrpc.com/connect"
+	"github.com/BlindspotSoftware/dutctl/internal/rpc"
 	"github.com/BlindspotSoftware/dutctl/internal/style"
 	"github.com/charmbracelet/x/ansi"
 
@@ -682,6 +684,41 @@ func TestTUIMarksAnUnreachableHost(t *testing.T) {
 
 	if h.m.level != levelDevices || strings.Contains(h.view(), "unreachable") {
 		t.Errorf("Enter does not retry the host:\n%s", h.view())
+	}
+}
+
+// A host that shows another key, or serves no TLS, is marked so at the hosts
+// level, not as one that a retry may reach.
+func TestTUIMarksAHostItRefuses(t *testing.T) {
+	for want, err := range map[string]error{
+		"another key · see above": failedPost(fmt.Errorf("%w: lab:2024 shows the key A, not B", rpc.ErrWrongKey)),
+		"no TLS · see above":      failedPost(http.ErrSchemeMismatch),
+	} {
+		t.Run(want, func(t *testing.T) {
+			fake := tuiFake()
+			fake.listErr = err
+			h := newHarness(t, fake)
+
+			h.press("enter")
+
+			if h.m.level != levelHosts || !strings.Contains(h.view(), want) || strings.Contains(h.view(), "enter retries") {
+				t.Errorf("after the host was refused:\n%s", h.view())
+			}
+		})
+	}
+}
+
+// A host row too narrow for its note keeps the glyph, so a pinned host that
+// shows another key does not look healthy.
+func TestTUIKeepsTheGlyphOfANoteThatDoesNotFit(t *testing.T) {
+	h := newHarness(t, tuiFake())
+	h.m.width = narrowWidth + 10
+
+	host := row{kind: rowHost, name: "lab:2024#" + pinA, note: "another key · see above", glyph: "✗", tone: toneError}
+
+	line := h.m.rowLine(host, false, 0)
+	if !strings.HasSuffix(ansi.Strip(line), " ✗") || ansi.StringWidth(line) > h.m.usable() {
+		t.Errorf("row at %d columns = %q, want the glyph within the width", h.m.width, ansi.Strip(line))
 	}
 }
 

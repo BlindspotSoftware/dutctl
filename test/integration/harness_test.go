@@ -316,6 +316,8 @@ type agent struct {
 
 	// addr is the address the agent listens on.
 	addr string
+	// pin is the pin of the agent's key, which the clients dial it with.
+	pin string
 	// dir is the working directory of the clients, where their files go.
 	dir string
 	// home is the home directory of the clients.
@@ -348,7 +350,12 @@ func startAgent(t *testing.T, config string) *agent {
 		t.Fatalf("the agent logged no address: %v", listening)
 	}
 
-	agt.addr = addr
+	pin, ok := listening["pin"].(string)
+	if !ok {
+		t.Fatalf("the agent logged no pin: %v", listening)
+	}
+
+	agt.addr, agt.pin = addr, pin
 
 	return agt
 }
@@ -544,11 +551,11 @@ func shellQuote(args []string) string {
 }
 
 // start starts dutctl against the agent with args and a pipe on its standard
-// input.
+// input. It dials the agent pinned, as a client that knows its key.
 func (a *agent) start(t *testing.T, args ...string) *client {
 	t.Helper()
 
-	cmd := newClientCmd(t, a.dir, a.home, []string{"-s", a.addr}, args...)
+	cmd := newClientCmd(t, a.dir, a.home, []string{"-s", a.addr + "#" + a.pin}, args...)
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -659,7 +666,7 @@ func (a *agent) startOnTerminalEnv(t *testing.T, env []string, args ...string) *
 	master, slave := pty.Open(t)
 	pty.SetSize(t, slave, termCols, termRows)
 
-	cmd := newClientCmd(t, a.dir, a.home, []string{"-s", a.addr}, args...)
+	cmd := newClientCmd(t, a.dir, a.home, []string{"-s", a.addr + "#" + a.pin}, args...)
 	cmd.Env = append(cmd.Env, env...)
 	cmd.Stdin, cmd.Stdout = slave, slave
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}

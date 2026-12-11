@@ -420,7 +420,14 @@ func (m *model) rowLine(item row, highlighted bool, nameCol int) string {
 
 	noteWidth := ansi.StringWidth(cells.note + cells.noteMark)
 	if noteWidth > 0 && used+space+gap+noteWidth > m.usable() {
-		cells.note, cells.noteMark, noteWidth = "", "", 0
+		// The glyph stands in for a note that does not fit, so a host in
+		// trouble does not look healthy.
+		cells.note, cells.noteMark = item.glyph, ""
+		noteWidth = ansi.StringWidth(cells.note)
+
+		if used+space+gap+noteWidth > m.usable() {
+			cells.note, noteWidth = "", 0
+		}
 	}
 
 	room := m.usable() - used - space

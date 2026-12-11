@@ -8,37 +8,99 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"net/url"
 	"strings"
 )
 
 // DefaultPort is the port of a dutagent or dutserver address that names none.
 const DefaultPort = "2024"
 
+// cleartextScheme starts the address of an agent that serves no TLS.
+const cleartextScheme = "http://"
+
 // DialAddr returns addr, the address of a dutagent or dutserver to connect to,
-// as host:port, with DefaultPort if addr names no port. It fails if addr names
-// no host.
+// as [http://]host:port[#pin], with DefaultPort if addr names no port. It fails
+// if addr names no host, a scheme other than http://, or a malformed pin (see
+// Key.Pin), and if it names both http:// and a pin: without TLS there is no key
+// to check.
 //
-// A user-given address goes through DialAddr before NewDeviceClient or
-// NewRelayClient: they dial addr as an http:// URL, where a missing port would
-// not fail but become 80, the HTTP default.
+// NewDeviceClient and NewRelayClient dial an address with http:// over
+// cleartext HTTP/2 and any other over TLS. A user-given address goes through
+// DialAddr before them: they dial host:port as a URL, where a missing port
+// would not fail but become 80 or 443, the HTTP defaults.
 func DialAddr(addr string) (string, error) {
-	host, port, err := splitAddr(addr)
+	rest, pin, pinned := strings.Cut(addr, "#")
+
+	scheme, hostPort, err := cutScheme(rest)
 	if err != nil {
 		return "", err
+	}
+
+	switch {
+	case pinned && scheme != "":
+		return "", fmt.Errorf("%q names http:// and a pin, but without TLS there is no key to check", addr)
+	case pinned && !validPin(pin):
+		return "", fmt.Errorf("%q has no valid pin after its #: a pin is sha256: and 43 characters, as the agent logs it", addr)
+	}
+
+	host, port, err := splitAddr(hostPort)
+	if err != nil {
+		return "", fmt.Errorf("%q is not in the format [http://]address[:port][#pin]", addr)
 	}
 
 	if host == "" {
 		return "", fmt.Errorf("%q has no host to connect to", addr)
 	}
 
-	return net.JoinHostPort(host, port), nil
+	hostPort = net.JoinHostPort(host, port)
+	if !urlHost(hostPort) {
+		return "", fmt.Errorf("%q is not in the format [http://]address[:port][#pin]", addr)
+	}
+
+	dial := scheme + hostPort
+	if pinned {
+		dial += "#" + pin
+	}
+
+	return dial, nil
+}
+
+// cutScheme returns the http:// of addr, in any case, as http://, or "" for an
+// address without a scheme, and addr without it. It fails for any other
+// scheme, https:// included: an address without a scheme is dialed over TLS.
+func cutScheme(addr string) (string, string, error) {
+	scheme, hostPort, found := strings.Cut(addr, "://")
+
+	switch {
+	case !found:
+		return "", addr, nil
+	case strings.EqualFold(scheme, "http"):
+		return cleartextScheme, hostPort, nil
+	case strings.EqualFold(scheme, "https"):
+		return "", "", fmt.Errorf("%q: write the address without https://, an address without a scheme is dialed over TLS", addr)
+	default:
+		return "", "", fmt.Errorf("%q names a scheme other than http://", addr)
+	}
+}
+
+// urlHost reports whether hostPort is the host of the URL the clients dial it
+// at: no path, query or user info in it, and a port of digits.
+func urlHost(hostPort string) bool {
+	u, err := url.Parse(baseURL("https", hostPort))
+
+	return err == nil && u.Host == hostPort
 }
 
 // ListenAddr returns addr, the address to listen on, as host:port, with
 // DefaultPort if addr names no port; net.Listen would pick a random one. An
 // empty host listens on all interfaces only where addr has its colon, as in
-// ":2024"; an empty addr, or "[]", fails rather than doing so.
+// ":2024"; an empty addr, or "[]", fails rather than doing so, and so does an
+// address with a scheme or a pin, which only an address to dial has.
 func ListenAddr(addr string) (string, error) {
+	if strings.ContainsAny(addr, "/#") {
+		return "", fmt.Errorf("%q is not in the format address[:port]", addr)
+	}
+
 	host, port, err := splitAddr(addr)
 	if err != nil {
 		return "", err
