@@ -70,7 +70,7 @@ If no argument is passed, the current state is printed.
 
 `
 const description2Switch = `
-It is the users responsibility to ensure that the used GPIO pin is not also used by 
+It is the user's responsibility to ensure that the used GPIO pin is not also used by
 other modules or otherwise occupied by the system!
 `
 
@@ -81,9 +81,9 @@ func (s *Switch) Help() string {
 	help.WriteString(description1Switch)
 
 	if s.ActiveLow {
-		help.WriteString("The switch is active low. Thus 'On' mean 'Low', 'Off' means 'High'\n")
+		help.WriteString("The switch is active low. Thus 'On' means 'Low', 'Off' means 'High'\n")
 	} else {
-		help.WriteString("The switch is active high. Thus 'On' mean 'High', 'Off' means 'Low'\n")
+		help.WriteString("The switch is active high. Thus 'On' means 'High', 'Off' means 'Low'\n")
 	}
 
 	fmt.Fprintf(&help, "The used GPIO pin is pin %d. (Raw BCM2835/BCM2711 pin number)\n", s.Pin)

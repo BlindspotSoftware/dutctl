@@ -65,7 +65,7 @@ Valid time units are "ns", "us" (or "µs"), "ms", "s", "m", "h".
 
 `
 const description3Button = `
-It is the users responsibility to ensure that the used GPIO pin is not also used by 
+It is the user's responsibility to ensure that the used GPIO pin is not also used by
 other modules or otherwise occupied by the system!
 `
 
@@ -78,9 +78,9 @@ func (b *Button) Help() string {
 	help.WriteString(description2Button)
 
 	if b.ActiveLow {
-		help.WriteString("The button is active low. Thus 'Idle' mean 'High', 'Pressed' means 'Low'\n")
+		help.WriteString("The button is active low. Thus 'Idle' means 'High', 'Pressed' means 'Low'\n")
 	} else {
-		help.WriteString("The button is active high. Thus 'Idle' mean 'Low', 'Pressed' means 'High'\n")
+		help.WriteString("The button is active high. Thus 'Idle' means 'Low', 'Pressed' means 'High'\n")
 	}
 
 	fmt.Fprintf(&help, "The used GPIO pin is pin %d. (Raw BCM2835/BCM2711 pin number)\n", b.Pin)
