@@ -146,7 +146,7 @@ func TestStopSignalDuringStartup(t *testing.T) {
 	cfg := filepath.Join(t.TempDir(), "cfg.yaml")
 
 	err := os.WriteFile(cfg, []byte(
-		"version: 1.0.0-alpha.1\ndevices:\n  dev:\n    cmds:\n      cmd:\n        uses:\n          - module: test-stop-during-init\n",
+		"devices:\n  dev:\n    cmds:\n      cmd:\n        uses:\n          - module: test-stop-during-init\n",
 	), 0o600)
 	if err != nil {
 		t.Fatal(err)

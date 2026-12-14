@@ -85,9 +85,10 @@ type agent struct {
 	locks             *locker.Locker
 }
 
-// config holds the dutagent configuration that is parsed from YAML data.
+// config holds the dutagent configuration that is parsed from YAML data. The
+// decoder ignores keys it does not know, so the top-level version key that
+// older configurations carry still loads; it never had an effect.
 type config struct {
-	Version string
 	Devices dut.Devlist
 }
 

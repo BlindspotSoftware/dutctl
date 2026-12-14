@@ -1,5 +1,4 @@
 ---
-version: 0
 devices:
   fwci-dutctl-tester:
     desc: "A fwci dutctl tester"
