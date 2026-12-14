@@ -11,6 +11,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -46,7 +47,7 @@ func (a *agent) conn(ctx context.Context) dutctlv1connect.DeviceServiceClient {
 		// tying it to a single request's context would be a bug. A per-RPC
 		// deadline belongs on the call context passed to the forwarders.
 		log.FromContext(ctx).Debug("spawning client for agent", "agent", a.address)
-		a.client = rpc.NewDeviceClient(a.address)
+		a.client = rpc.NewDeviceClient(a.address, nil)
 	}
 
 	return a.client
@@ -96,8 +97,10 @@ func (s *rpcService) addAgent(ctx context.Context, address string, devices []str
 		}
 	}
 
+	// The devices share the agent, and with it its client.
+	a := &agent{address: address}
 	for _, device := range devices {
-		s.agents[device] = &agent{address: address}
+		s.agents[device] = a
 	}
 
 	l.Info("agent registered", "agent", address, "devices", devices)
@@ -150,7 +153,7 @@ func (s *rpcService) Commands(
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 
-	res, err := forwardCommandsReq(log.WithScope(ctx, "relay"), agent.address, req)
+	res, err := forwardCommandsReq(log.WithScope(ctx, "relay"), agent, req)
 	if err != nil {
 		l.Error("forwarding to agent failed", "agent", agent.address, "err", err)
 
@@ -190,7 +193,7 @@ func (s *rpcService) Details(
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 
-	res, err := forwardDetailsReq(log.WithScope(ctx, "relay"), agent.address, req)
+	res, err := forwardDetailsReq(log.WithScope(ctx, "relay"), agent, req)
 	if err != nil {
 		l.Error("forwarding to agent failed", "agent", agent.address, "err", err)
 
@@ -292,8 +295,14 @@ func (s *rpcService) Run(
 
 	upstream.RequestHeader().Set(headers.Version, clientVersion)
 
-	// Forward the initial request to the DUT agent.
+	// Forward the initial request to the DUT agent. Connect reports a stream
+	// that failed, to an agent with another key for one, as io.EOF on Send;
+	// Receive tells why.
 	err = upstream.Send(downStreamRequest)
+	if errors.Is(err, io.EOF) {
+		_, err = upstream.Receive()
+	}
+
 	if err != nil {
 		l.Error("forwarding to agent failed", "agent", agent.address, "err", err)
 
@@ -491,19 +500,16 @@ func responseKind(res *pb.RunResponse) string {
 // TODO: try to refactor the forwarding functions into a generic function that can be reused for all RPCs.
 func forwardCommandsReq(
 	ctx context.Context,
-	url string,
+	agent *agent,
 	req *connect.Request[pb.CommandsRequest],
 ) (*connect.Response[pb.CommandsResponse], error) {
-	log.FromContext(ctx).Debug("forwarding commands request to agent", "agent", url)
-	// TODO: potential resource leak. Investigate how clients can be reused or closed.
-	// For now, we spawn a new client for each request.
-	client := rpc.NewDeviceClient(url)
+	log.FromContext(ctx).Debug("forwarding commands request to agent", "agent", agent.address)
 
 	// ctx carries the caller's cancellation and, since the dutctl client now sets a
 	// per-call deadline that connect propagates as a grpc-timeout header, an
 	// inherited deadline on request.Context() too. TODO(ctx): consider a
 	// relay-owned bound independent of the inherited client deadline.
-	return client.Commands(ctx, req)
+	return agent.conn(ctx).Commands(ctx, req)
 }
 
 // forwardDetailsReq forwards the Details request to the respective DUT agent.
@@ -511,19 +517,16 @@ func forwardCommandsReq(
 // TODO: try to refactor the forwarding functions into a generic function that can be reused for all RPCs.
 func forwardDetailsReq(
 	ctx context.Context,
-	url string,
+	agent *agent,
 	req *connect.Request[pb.DetailsRequest],
 ) (*connect.Response[pb.DetailsResponse], error) {
-	log.FromContext(ctx).Debug("forwarding details request to agent", "agent", url)
-	// TODO: potential resource leak. Investigate how clients can be reused or closed.
-	// For now, we spawn a new client for each request.
-	client := rpc.NewDeviceClient(url)
+	log.FromContext(ctx).Debug("forwarding details request to agent", "agent", agent.address)
 
 	// ctx carries the caller's cancellation and, since the dutctl client now sets a
 	// per-call deadline that connect propagates as a grpc-timeout header, an
 	// inherited deadline on request.Context() too. TODO(ctx): consider a
 	// relay-owned bound independent of the inherited client deadline.
-	return client.Details(ctx, req)
+	return agent.conn(ctx).Details(ctx, req)
 }
 
 // checkMajorMismatch returns a CodeFailedPrecondition error when dutserver and a
@@ -559,10 +562,16 @@ func (s *rpcService) Register(
 	}
 
 	// The server dials the agent at the address it registers, so it needs a host;
-	// an agent listening on all interfaces registers none.
+	// an agent listening on all interfaces registers none. An agent with a key
+	// registers its pin, and the server dials it over TLS and checks the key; one
+	// without a pin is dialed over h2c.
 	addr, err := rpc.DialAddr(req.Msg.GetAddress())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("agent address: %w", err))
+	}
+
+	if !strings.Contains(addr, "#") && !strings.HasPrefix(addr, "http://") {
+		addr = "http://" + addr
 	}
 
 	if len(req.Msg.GetDevices()) == 0 {

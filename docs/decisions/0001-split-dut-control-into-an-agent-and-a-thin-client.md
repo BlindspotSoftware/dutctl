@@ -63,6 +63,8 @@ DUT Control is a client-agent system.
 - [ADR-0024](0024-keep-dutctl-a-hardware-control-layer.md): what dutctl leaves
   to the tools on top of it.
 - [cmds/exp/dutserver](../../cmds/exp/dutserver): the experimental DUT server.
+- [ADR-0044](0044-authenticate-agents-by-the-key-they-create.md): the client
+  keeps the keys of the agents it reached.
 - Later changes:
   - 2025-07: the experimental relay dutserver implemented the DUT server as a
     proof of concept. It answered List from its own registry and forwarded

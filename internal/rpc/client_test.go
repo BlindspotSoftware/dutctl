@@ -9,14 +9,14 @@ import (
 	"testing"
 )
 
-// TestBaseURL verifies that the URL of every address DialAddr returns parses
-// and leads back to that address, the zone of an IPv6 address included.
+// TestBaseURL verifies that the URL of every host and port DialAddr returns
+// parses and leads back to them, the zone of an IPv6 address included.
 func TestBaseURL(t *testing.T) {
 	for _, addr := range []string{"rpi:2024", "192.0.2.1:2024", "[::1]:2024", "[fe80::1%eth0]:2024"} {
 		t.Run(addr, func(t *testing.T) {
-			u, err := url.Parse(baseURL(addr))
+			u, err := url.Parse(baseURL("https", addr))
 			if err != nil {
-				t.Fatalf("baseURL(%q) = %q does not parse: %v", addr, baseURL(addr), err)
+				t.Fatalf("baseURL(%q) = %q does not parse: %v", addr, baseURL("https", addr), err)
 			}
 
 			if u.Host != addr {
