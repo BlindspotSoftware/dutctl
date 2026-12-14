@@ -886,6 +886,7 @@ func TestClassifyAndHint(t *testing.T) {
 		{connect.NewError(connect.CodeNotFound, errors.New("other")), outcomeOther, ""},
 		{connect.NewError(connect.CodePermissionDenied, errors.New("not yours")), outcomeOther, "another user's"},
 		{connect.NewError(connect.CodeUnauthenticated, errors.New("anonymous")), outcomeUnauthenticated, "-u name@host"},
+		{connect.NewError(connect.CodeDataLoss, errors.New("file corrupted in transit")), outcomeDamaged, "run it again"},
 	}
 
 	for _, tt := range tests {

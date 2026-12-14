@@ -5,8 +5,11 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"log/slog"
 	"os"
@@ -15,6 +18,7 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/BlindspotSoftware/dutctl/internal/digest"
 	"github.com/BlindspotSoftware/dutctl/internal/output"
 
 	pb "github.com/BlindspotSoftware/dutctl/protobuf/gen/dutctl/v1"
@@ -68,6 +72,11 @@ type clientFileTransferState struct {
 	file *os.File
 	// bytes counts what has moved so far, for the transfer report. Guarded by mu.
 	bytes int
+	// sum digests the chunks as they move. Only one goroutine writes it: the
+	// upload sender, or the receive loop for a download.
+	sum hash.Hash
+	// sentSum is an upload's digest, for the report. Guarded by mu.
+	sentSum []byte
 
 	// abort is closed when the transfer is dropped, which also closes file.
 	abort     chan struct{}
@@ -104,6 +113,7 @@ func (m *clientFileTransferManager) registerTransfer(transferID, path, direction
 		transferID: transferID,
 		path:       path,
 		direction:  direction,
+		sum:        sha256.New(),
 		abort:      make(chan struct{}),
 	}
 
@@ -271,10 +281,6 @@ func (m *clientFileTransferManager) sendUploadInChunks(
 				return
 			}
 
-			state.mu.Lock()
-			state.bytes += bytesRead
-			state.mu.Unlock()
-
 			chunk := &pb.FileChunk{
 				TransferId:  transferID,
 				ChunkNumber: chunkNum,
@@ -282,9 +288,12 @@ func (m *clientFileTransferManager) sendUploadInChunks(
 				ChunkOffset: offset,
 				IsFinal:     isFinal,
 			}
-			if chunkNum == 0 {
-				chunk.FileSize = size
-			}
+			digest.HashAndDescribe(chunk, size, state.sum)
+
+			state.mu.Lock()
+			state.bytes += bytesRead
+			state.sentSum = chunk.GetSha256()
+			state.mu.Unlock()
 
 			chunkErr := stream.Send(&pb.RunRequest{Msg: &pb.RunRequest_FileChunk{FileChunk: chunk}})
 			offset += int64(bytesRead)
@@ -398,6 +407,7 @@ func (m *clientFileTransferManager) handleFileChunk(chunk *pb.FileChunk, stream 
 		return m.dropTransfer(transferID, fmt.Errorf("writing %q: %w", state.path, err), stream)
 	}
 
+	state.sum.Write(chunk.GetChunkData())
 	state.expectedChunkNum++
 	state.bytes += len(chunk.GetChunkData())
 
@@ -405,19 +415,28 @@ func (m *clientFileTransferManager) handleFileChunk(chunk *pb.FileChunk, stream 
 		return nil
 	}
 
-	return m.finishDownload(state, stream)
+	return m.finishDownload(state, chunk.GetSha256(), stream)
 }
 
-// finishDownload moves a complete download to its destination, reports it, and
-// confirms it to the agent.
-func (m *clientFileTransferManager) finishDownload(state *clientFileTransferState, stream chunkStream) error {
+// finishDownload verifies a complete download against want, the digest the
+// agent sent, moves it to its destination, reports it, and confirms it to the
+// agent.
+func (m *clientFileTransferManager) finishDownload(state *clientFileTransferState, want []byte, stream chunkStream) error {
+	sum := state.sum.Sum(nil)
+
+	// Verified before the rename: damaged bytes must not replace the destination.
+	err := digest.Check(sum, want)
+	if err != nil {
+		return m.dropTransfer(state.transferID, fmt.Errorf("received file %q (%d bytes): %w", state.path, state.bytes, err), stream)
+	}
+
 	state.mu.Lock()
 	file := state.file
 	state.file = nil // from here on, removeTransfer must not delete it
 	state.mu.Unlock()
 
 	// Close reports a failed write-back, for example over NFS, so it is checked.
-	err := file.Close()
+	err = file.Close()
 	if err == nil {
 		err = os.Rename(file.Name(), state.path)
 	}
@@ -429,7 +448,7 @@ func (m *clientFileTransferManager) finishDownload(state *clientFileTransferStat
 	}
 
 	m.removeTransfer(state.transferID)
-	m.report(output.FileTransfer{Direction: "received", Path: state.path, Bytes: state.bytes})
+	m.report(output.FileTransfer{Direction: "received", Path: state.path, Bytes: state.bytes, SHA256: hex.EncodeToString(sum)})
 
 	err = m.sendTransferComplete(state.transferID, stream)
 	if err != nil {
@@ -483,8 +502,8 @@ func (m *clientFileTransferManager) reportUpload(state *clientFileTransferState)
 	}
 
 	state.mu.Lock()
-	sent := state.bytes
+	sent, sum := state.bytes, state.sentSum
 	state.mu.Unlock()
 
-	m.report(output.FileTransfer{Direction: "sent", Path: state.path, Bytes: sent})
+	m.report(output.FileTransfer{Direction: "sent", Path: state.path, Bytes: sent, SHA256: hex.EncodeToString(sum)})
 }
