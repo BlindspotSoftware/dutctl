@@ -23,7 +23,9 @@ type Module interface {
 }
 ```
 
-See [`pkg/module/module.go`](../pkg/module/module.go) for further information on the set of functions.
+See [`pkg/module/module.go`](../pkg/module/module.go) for further information on the set of functions, and the
+[package documentation](https://pkg.go.dev/github.com/BlindspotSoftware/dutctl/pkg/module) for a runnable example
+of a whole module with its registration.
 `Run` must return promptly once its context is cancelled (the command was aborted or the client disconnected):
 until it returns, the device stays busy, and a forced unlock does not free it.
 Runs of other modules, also of the same type, run at the same time: keep a run's state in `Run`'s locals and its files
@@ -84,6 +86,19 @@ the full version):
 The [project's demo modules](../pkg/module/demo) contain the smallest example of each mode, the `wrap-prompt` module
 for a line console and the `wrap-raw` module for a raw one, and a bridge to a simulated board's serial console, the
 `demo-console` module. The serial module's `-i` mode is the real bridge of a terminal line to a raw console.
+
+## Logging
+
+`Init`, `Run` and `Deinit` get a context that carries a logger, already scoped to the module and tagged with the
+device, command and module. A module logs through it with `log.FromContext(ctx)` from
+[`internal/log`](../internal/log), and adds only what is its own:
+
+```go
+log.FromContext(ctx).Debug("initializing pin", "pin", m.Pin)
+```
+
+The [package documentation](https://pkg.go.dev/github.com/BlindspotSoftware/dutctl/internal/log) has runnable
+examples of the logger on a context, of tags added at a component's boundary, and of the scope.
 
 ## Registration
 
