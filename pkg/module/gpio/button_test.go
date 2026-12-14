@@ -69,6 +69,32 @@ func TestButtonInit(t *testing.T) {
 	}
 }
 
+func TestButtonInitRejectsPinOutOfRange(t *testing.T) {
+	for _, pin := range []Pin{58, 64, 255} {
+		b := Button{Pin: pin, backendParser: mockBackend}
+
+		if err := b.Init(context.Background()); err == nil {
+			t.Errorf("Init accepted pin %d", pin)
+		}
+
+		if b.gpio != nil {
+			t.Errorf("pin %d: Init touched the backend before rejecting the pin", pin)
+		}
+	}
+}
+
+func TestButtonInitAcceptsHighestPin(t *testing.T) {
+	b := Button{Pin: maxPin, backendParser: mockBackend}
+
+	if err := b.Init(context.Background()); err != nil {
+		t.Fatalf("Init rejected pin %d: %v", maxPin, err)
+	}
+
+	if !b.gpio.(*MockGpio).LowCalled {
+		t.Errorf("pin %d: Init did not drive the pin to idle", maxPin)
+	}
+}
+
 func TestButtonDeinit(t *testing.T) {
 	tests := []struct {
 		name       string
