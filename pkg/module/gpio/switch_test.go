@@ -218,6 +218,33 @@ func TestSwitchDeinit(t *testing.T) {
 	}
 }
 
+func TestSwitchDeinitAfterFailedInitLeavesPinAlone(t *testing.T) {
+	mock := &MockGpio{err: errors.New("fake GPIO error")}
+	s := Switch{Pin: 1, backendParser: func(string) gpio { return mock }}
+
+	if err := s.Init(context.Background()); err == nil {
+		t.Fatal("Init succeeded with a failing backend")
+	}
+
+	if !mock.LowCalled {
+		t.Fatal("Init did not try to drive the pin")
+	}
+
+	if s.gpio != nil {
+		t.Error("failed Init left a backend behind")
+	}
+
+	mock.LowCalled, mock.HighCalled = false, false
+
+	if err := s.Deinit(context.Background()); err != nil {
+		t.Errorf("Deinit after failed Init: %v", err)
+	}
+
+	if mock.LowCalled || mock.HighCalled {
+		t.Error("Deinit drove the pin of a switch whose Init failed")
+	}
+}
+
 func TestSwitchRun(t *testing.T) {
 	tests := []struct {
 		name       string

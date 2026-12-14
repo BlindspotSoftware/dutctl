@@ -94,7 +94,16 @@ func (b *Button) Init(ctx context.Context) error {
 
 	log.FromContext(ctx).Debug(fmt.Sprintf("initializing pin %d to idle", b.Pin))
 
-	return b.idle()
+	err := b.idle()
+	if err != nil {
+		// The agent calls Deinit even after a failed Init; without a backend
+		// it leaves the pin alone.
+		b.gpio = nil
+
+		return err
+	}
+
+	return nil
 }
 
 // Deinit leaves the button released.

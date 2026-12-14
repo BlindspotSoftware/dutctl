@@ -95,18 +95,30 @@ func (s *Switch) Help() string {
 func (s *Switch) Init(ctx context.Context) error {
 	s.gpio = s.backendParser(s.Backend)
 
+	var err error
+
 	initial := strings.ToLower(s.Initial)
 	if initial == "on" {
 		s.state = on
 		log.FromContext(ctx).Debug(fmt.Sprintf("initializing pin %d to on", s.Pin))
 
-		return s.on()
+		err = s.on()
+	} else {
+		s.state = off
+		log.FromContext(ctx).Debug(fmt.Sprintf("initializing pin %d to off", s.Pin))
+
+		err = s.off()
 	}
 
-	s.state = off
-	log.FromContext(ctx).Debug(fmt.Sprintf("initializing pin %d to off", s.Pin))
+	if err != nil {
+		// The agent calls Deinit even after a failed Init; without a backend
+		// it leaves the pin alone.
+		s.gpio = nil
 
-	return s.off()
+		return err
+	}
+
+	return nil
 }
 
 // Deinit leaves the switch off.
