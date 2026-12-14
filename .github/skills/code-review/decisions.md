@@ -73,7 +73,8 @@ Links point to the ADR's Decision outcome.
   chunk; the receiver checks it before the file counts. The agent checks an upload before the
   final chunk reaches `RequestFile`, and a mismatch fails the run with `DataLoss`. The client
   checks a download before it moves the file into place. The digest is required: a final chunk
-  without one breaks the protocol (`InvalidArgument` on the agent).
+  without one, or with one that is not 32 bytes long, breaks the protocol (`InvalidArgument` on
+  the agent). Both sides share the sentinels `digest.ErrNoDigest` and `digest.ErrMismatch`.
 
 ## Configuration and command line
 
