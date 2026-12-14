@@ -401,16 +401,6 @@ func TestWriteFileTransfer(t *testing.T) {
 	}{
 		{
 			name: "sent",
-			data: FileTransfer{Direction: "sent", Path: "firmware.bin", Bytes: 1258291},
-			want: "↑ sent \"firmware.bin\" (1.2 MiB)\n",
-		},
-		{
-			name: "received",
-			data: FileTransfer{Direction: "received", Path: "result.log", Bytes: 4096},
-			want: "↓ received \"result.log\" (4.0 KiB)\n",
-		},
-		{
-			name: "with digest",
 			data: FileTransfer{
 				Direction: "sent",
 				Path:      "firmware.bin",
@@ -418,6 +408,16 @@ func TestWriteFileTransfer(t *testing.T) {
 				SHA256:    "4d6b5416b5c54810cfef68584f0b6e6bacd00cdc",
 			},
 			want: "↑ sent \"firmware.bin\" (1.2 MiB, sha256 4d6b5416b5c5…)\n",
+		},
+		{
+			name: "received",
+			data: FileTransfer{
+				Direction: "received",
+				Path:      "result.log",
+				Bytes:     4096,
+				SHA256:    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+			},
+			want: "↓ received \"result.log\" (4.0 KiB, sha256 ba7816bf8f01…)\n",
 		},
 	}
 

@@ -249,8 +249,7 @@ func (f *TextFormatter) writeLockResultTo(content Content, writer io.Writer) {
 }
 
 // writeFileTransferTo formats and writes a file-transfer progress line, e.g.
-// `↑ sent "firmware.bin" (1.2 MiB, sha256 4d6b5416b5c5…)`. The digest is
-// omitted when the peer sent none.
+// `↑ sent "firmware.bin" (1.2 MiB, sha256 4d6b5416b5c5…)`.
 func (f *TextFormatter) writeFileTransferTo(content Content, writer io.Writer) {
 	transfer, ok := content.Data.(FileTransfer)
 	if !ok {
@@ -266,12 +265,8 @@ func (f *TextFormatter) writeFileTransferTo(content Content, writer io.Writer) {
 		marker = style.MarkerReceived
 	}
 
-	detail := humanBytes(transfer.Bytes)
-	if transfer.SHA256 != "" {
-		detail += ", sha256 " + shortDigest(transfer.SHA256)
-	}
-
-	line := fmt.Sprintf("%s %s %q (%s)", marker, transfer.Direction, transfer.Path, detail)
+	line := fmt.Sprintf("%s %s %q (%s, sha256 %s)",
+		marker, transfer.Direction, transfer.Path, humanBytes(transfer.Bytes), shortDigest(transfer.SHA256))
 	fmt.Fprintln(writer, style.Colorize(f.useColor, style.Cyan, line))
 }
 

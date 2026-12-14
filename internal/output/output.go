@@ -70,10 +70,10 @@ type DeviceEntry struct {
 // TypeFileTransfer output. Direction is "sent" or "received". SHA256 is the
 // content digest as lowercase hex, so a job log identifies the bytes that moved.
 type FileTransfer struct {
-	Direction string `json:"direction"        yaml:"direction"`
-	Path      string `json:"path"             yaml:"path"`
-	Bytes     int    `json:"bytes"            yaml:"bytes"`
-	SHA256    string `json:"sha256,omitempty" yaml:"sha256,omitempty"`
+	Direction string `json:"direction" yaml:"direction"`
+	Path      string `json:"path"      yaml:"path"`
+	Bytes     int    `json:"bytes"     yaml:"bytes"`
+	SHA256    string `json:"sha256"    yaml:"sha256"`
 }
 
 // Content is a structured data unit to be formatted and displayed.
