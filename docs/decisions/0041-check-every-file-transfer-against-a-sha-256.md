@@ -44,8 +44,10 @@ it before the file counts.
   [ADR-0025](0025-map-errors-to-connect-codes-only-in-rpc-handlers.md): the
   request was valid and no module failed, so neither `InvalidArgument` nor
   `Aborted` fits, and `Internal` would hide that the transport is at fault.
-- A final chunk without a digest breaks the protocol. The agent ends the run
-  with `InvalidArgument`, and the client fails the download.
+- A final chunk without a digest, or with one that is not 32 bytes long,
+  breaks the protocol: the digest is malformed, not the file damaged. The
+  agent ends the run with `InvalidArgument`, and the client fails the
+  download. Both sides report each case with the same error and wording.
 - The client shows the digest of each file it moved, so a user can compare it
   with the digest of the source.
 
@@ -53,8 +55,10 @@ it before the file counts.
 
 - Good, because a file damaged in transit fails the run instead of reaching a
   device.
-- Good, because a script can tell a damaged upload (`DataLoss`) from a failed
-  module (`Aborted`) and send the file again.
+- Good, because the agent reports a damaged upload as `DataLoss`, apart from
+  a failed module (`Aborted`). dutctl exits with 1 in both cases and shows
+  only the message, so a script tells the two apart by the message. A damaged
+  download fails on the client and has no code.
 - Bad, because `RequestFile` writes the file to the module's writer as it
   arrives, so the writer holds damaged content until `RequestFile` returns the
   error. A module acts on the file only once `RequestFile` returned nil.
