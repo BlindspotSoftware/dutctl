@@ -229,3 +229,27 @@ func parseYAMLDocument(t *testing.T, doc string) YAMLOutput {
 	}
 	return output
 }
+
+// A command list stays a list of names in YAML, descriptions or not, so
+// scripts that parse it keep working.
+func TestYAMLCommandListIsNames(t *testing.T) {
+	var stdout bytes.Buffer
+
+	formatter := newYAMLFormatter(Config{Stdout: &stdout, Stderr: &bytes.Buffer{}})
+	formatter.WriteContent(Content{
+		Type: TypeCommandList,
+		Data: []CommandEntry{{Name: "power", Desc: "Switch the power"}, {Name: "console"}},
+	})
+
+	var got struct {
+		Data []string `yaml:"data"`
+	}
+
+	if err := yaml.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatalf("output is not a YAML document with a list of strings as data: %v\n%s", err, stdout.String())
+	}
+
+	if strings.Join(got.Data, ",") != "power,console" {
+		t.Errorf("data = %q, want [power console]", got.Data)
+	}
+}

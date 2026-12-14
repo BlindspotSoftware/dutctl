@@ -369,3 +369,59 @@ func TestLogRunSummary(t *testing.T) {
 		})
 	}
 }
+
+func TestListRPCCarriesDescriptions(t *testing.T) {
+	svc := newTestService()
+	svc.devices = dut.Devlist{
+		"board": dut.Device{Desc: "Raspberry Pi 4 test rig"},
+		"plain": dut.Device{},
+	}
+
+	res, err := svc.List(context.Background(), connect.NewRequest(&pb.ListRequest{}))
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+
+	got := map[string]string{}
+	for _, info := range res.Msg.GetDevices() {
+		got[info.GetName()] = info.GetDesc()
+	}
+
+	want := map[string]string{"board": "Raspberry Pi 4 test rig", "plain": ""}
+	if len(got) != len(want) || got["board"] != want["board"] || got["plain"] != want["plain"] {
+		t.Errorf("descriptions = %v, want %v", got, want)
+	}
+}
+
+func TestCommandsRPCCarriesDescriptions(t *testing.T) {
+	svc := newTestService()
+	svc.devices = dut.Devlist{
+		"board": dut.Device{Cmds: map[string]dut.Command{
+			"protect": {Desc: "Switch write protection on"},
+			"reset":   {},
+		}},
+	}
+
+	res, err := svc.Commands(context.Background(), connect.NewRequest(&pb.CommandsRequest{Device: "board"}))
+	if err != nil {
+		t.Fatalf("Commands: %v", err)
+	}
+
+	// Old clients read only the names, so they stay as they were.
+	if names := res.Msg.GetCommands(); strings.Join(names, ",") != "protect,reset" {
+		t.Errorf("commands = %v, want [protect reset]", names)
+	}
+
+	infos := res.Msg.GetCommandInfos()
+	if len(infos) != 2 {
+		t.Fatalf("command_infos has %d entries, want 2", len(infos))
+	}
+
+	if infos[0].GetName() != "protect" || infos[0].GetDesc() != "Switch write protection on" {
+		t.Errorf("command_infos[0] = %v, want protect with its description", infos[0])
+	}
+
+	if infos[1].GetName() != "reset" || infos[1].GetDesc() != "" {
+		t.Errorf("command_infos[1] = %v, want reset without a description", infos[1])
+	}
+}

@@ -178,3 +178,19 @@ func TestOneLineFormatter(t *testing.T) {
 		t.Error("Formatter should no longer be in buffering mode after Flush")
 	}
 }
+
+// A command list stays its names in the one-line format, descriptions or not.
+func TestOneLineCommandListIsNames(t *testing.T) {
+	var stdout bytes.Buffer
+
+	formatter := newOneLineFormatter(Config{Stdout: &stdout, Stderr: &bytes.Buffer{}})
+	formatter.WriteContent(Content{
+		Type: TypeCommandList,
+		Data: []CommandEntry{{Name: "power", Desc: "Switch the power"}, {Name: "console"}},
+	})
+
+	got := stdout.String()
+	if !strings.Contains(got, "power|console") || strings.Contains(got, "Switch") {
+		t.Errorf("one-line output = %q, want the names power|console and no description", got)
+	}
+}
