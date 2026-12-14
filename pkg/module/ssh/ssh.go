@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/BlindspotSoftware/dutctl/internal/log"
@@ -35,6 +36,8 @@ type SSH struct {
 	Password   string // Password is the password to use for the SSH connection. Default is "".
 	PrivateKey string // PrivateKey is the path to the dutagent's private key file.
 	HostKey    string // HostKey is the server host key to use for the SSH connection.
+	// HostKeyAlgorithms replaces x/crypto's list, for servers that refuse more than 20.
+	HostKeyAlgorithms []string
 
 	addr   string            // addr is the address of the DUT in the form of "host:port".
 	config *ssh.ClientConfig // config is the SSH client configuration.
@@ -108,9 +111,10 @@ func (s *SSH) Init(_ context.Context) error {
 	}
 
 	s.config = &ssh.ClientConfig{
-		User:            s.User,
-		Auth:            authMethods,
-		HostKeyCallback: hostKeyCallback,
+		User:              s.User,
+		Auth:              authMethods,
+		HostKeyCallback:   hostKeyCallback,
+		HostKeyAlgorithms: s.HostKeyAlgorithms,
 	}
 
 	return nil
@@ -209,6 +213,14 @@ func (s *SSH) evalConfiguration() error {
 
 	if s.Password == "" && s.PrivateKey == "" {
 		return errors.New("unable to authenticate, either password or private key must be configured")
+	}
+
+	// x/crypto drops names it doesn't know without a word.
+	known := slices.Concat(ssh.SupportedAlgorithms().HostKeys, ssh.InsecureAlgorithms().HostKeys)
+	for _, a := range s.HostKeyAlgorithms {
+		if !slices.Contains(known, a) {
+			return fmt.Errorf("unknown host key algorithm %q, known: %s", a, strings.Join(known, ", "))
+		}
 	}
 
 	return nil
