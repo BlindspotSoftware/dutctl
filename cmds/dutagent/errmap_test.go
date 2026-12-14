@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-
+	"github.com/BlindspotSoftware/dutctl/internal/digest"
 	"github.com/BlindspotSoftware/dutctl/internal/dutagent/session"
 )
 
@@ -40,9 +40,9 @@ func TestCancelCode(t *testing.T) {
 }
 
 // TestBrokerError locks the broker-error wire-status classification: a client
-// protocol violation is CodeInvalidArgument, a corrupted transfer is
-// CodeDataLoss, an already-typed connect error keeps its code, and anything
-// else is CodeInternal.
+// protocol violation, a malformed digest among them, is CodeInvalidArgument, a
+// corrupted transfer is CodeDataLoss, an already-typed connect error keeps its
+// code, and anything else is CodeInternal.
 func TestBrokerError(t *testing.T) {
 	tests := []struct {
 		name string
@@ -50,7 +50,8 @@ func TestBrokerError(t *testing.T) {
 		want connect.Code
 	}{
 		{"bad file transfer", fmt.Errorf("%w: empty file", session.ErrBadFileTransfer), connect.CodeInvalidArgument},
-		{"corrupt file transfer", fmt.Errorf("%w: %q", session.ErrFileCorrupt, "fw.bin"), connect.CodeDataLoss},
+		{"corrupt file transfer", fmt.Errorf("upload %q: %w", "fw.bin", digest.ErrMismatch), connect.CodeDataLoss},
+		{"malformed digest", fmt.Errorf("%w: %w", session.ErrBadFileTransfer, digest.ErrNoDigest), connect.CodeInvalidArgument},
 		{"typed connect code preserved", connect.NewError(connect.CodeCanceled, errors.New("client gone")), connect.CodeCanceled},
 		{"plain error is internal", errors.New("boom"), connect.CodeInternal},
 	}

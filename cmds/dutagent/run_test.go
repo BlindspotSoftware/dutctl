@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/BlindspotSoftware/dutctl/internal/digest"
 	"github.com/BlindspotSoftware/dutctl/internal/dutagent/locker"
 	"github.com/BlindspotSoftware/dutctl/internal/dutagent/session"
 	"github.com/BlindspotSoftware/dutctl/internal/log"
@@ -1054,7 +1055,7 @@ func TestRunHoldsDeviceUntilModulesReturn(t *testing.T) {
 				return &pb.FileChunk{TransferId: id, ChunkData: []byte("image"), IsFinal: true, Sha256: make([]byte, 32)}
 			},
 			wantCode:  connect.CodeDataLoss,
-			wantCause: session.ErrFileCorrupt,
+			wantCause: digest.ErrMismatch,
 		},
 	}
 

@@ -5,7 +5,9 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -236,7 +238,7 @@ func TestHandleFileChunk_DownloadHappyPath(t *testing.T) {
 		t.Errorf("transfer not removed after completion")
 	}
 
-	wantReport := output.FileTransfer{Direction: "received", Path: dest, Bytes: len(content), SHA256: digest.Hex(sum[:])}
+	wantReport := output.FileTransfer{Direction: "received", Path: dest, Bytes: len(content), SHA256: hex.EncodeToString(sum[:])}
 	if got := reported.all(); len(got) != 1 || got[0] != wantReport {
 		t.Errorf("reports = %+v, want [%+v]", got, wantReport)
 	}
@@ -289,19 +291,21 @@ func TestHandleFileChunk_BrokenDownloadKeepsOldFile(t *testing.T) {
 }
 
 // A download that does not match the agent's digest was damaged on the way,
-// and one without a digest cannot be checked: both fail the run and leave the
-// destination as it was.
+// and one without a valid digest breaks the protocol, as on the agent: both
+// fail the run and leave the destination as it was.
 func TestHandleFileChunk_UnverifiedDownloadKeepsOldFile(t *testing.T) {
 	t.Parallel()
 
 	sent := sha256.Sum256([]byte("what the agent read"))
 
 	for _, tc := range []struct {
-		name string
-		sum  []byte
+		name    string
+		sum     []byte
+		wantErr error
 	}{
-		{"damaged", sent[:]},
-		{"no digest", nil},
+		{"damaged", sent[:], digest.ErrMismatch},
+		{"no digest", nil, digest.ErrNoDigest},
+		{"short digest", sent[:16], digest.ErrNoDigest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -322,8 +326,8 @@ func TestHandleFileChunk_UnverifiedDownloadKeepsOldFile(t *testing.T) {
 			final.Sha256 = tc.sum
 
 			err := m.handleFileChunk(final, stream)
-			if err == nil || tc.sum != nil && !errors.Is(err, digest.ErrMismatch) {
-				t.Errorf("handleFileChunk err = %v, want an error (digest.ErrMismatch for a damaged file)", err)
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("handleFileChunk err = %v, want %v", err, tc.wantErr)
 			}
 
 			if !hasStatus(stream.responses(), pb.FileTransferResponse_STATUS_ERROR) {
@@ -482,11 +486,11 @@ func TestHandleUploadRequest_StreamsFile(t *testing.T) {
 	waitFor(t, func() bool { return m.getTransfer("u1") == nil })
 
 	sum := sha256.Sum256(content)
-	if got := stream.chunks()[len(stream.chunks())-1].GetSha256(); !digest.Match(got, sum[:]) {
-		t.Errorf("final chunk digest = %s, want %s", digest.Hex(got), digest.Hex(sum[:]))
+	if got := stream.chunks()[len(stream.chunks())-1].GetSha256(); !bytes.Equal(got, sum[:]) {
+		t.Errorf("final chunk digest = %x, want %x", got, sum)
 	}
 
-	wantReport := output.FileTransfer{Direction: "sent", Path: src, Bytes: len(content), SHA256: digest.Hex(sum[:])}
+	wantReport := output.FileTransfer{Direction: "sent", Path: src, Bytes: len(content), SHA256: hex.EncodeToString(sum[:])}
 	if got := reported.all(); len(got) != 1 || got[0] != wantReport {
 		t.Errorf("reports = %+v, want [%+v]", got, wantReport)
 	}

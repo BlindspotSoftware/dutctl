@@ -7,6 +7,7 @@ package session
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"hash"
@@ -219,7 +220,7 @@ func (s *backend) SendFile(ctx context.Context, name string, size int64, r io.Re
 func (s *backend) streamDownload(ctx context.Context, xfer *transfer, size int64, r io.Reader) error {
 	var offset int64
 
-	sum := digest.New()
+	sum := sha256.New()
 
 	for number := int32(0); ; number++ {
 		buf := make([]byte, chunkSize)
@@ -245,7 +246,7 @@ func (s *backend) streamDownload(ctx context.Context, xfer *transfer, size int64
 			ChunkOffset: offset,
 			IsFinal:     final,
 		}
-		describe(chunk, size, sum)
+		digest.HashAndDescribe(chunk, size, sum)
 
 		// Track the real offset rather than number*chunkSize: a short read is
 		// legal and leaves chunks smaller than the maximum.
@@ -264,21 +265,6 @@ func (s *backend) streamDownload(ctx context.Context, xfer *transfer, size int64
 
 			return err
 		}
-	}
-}
-
-// describe puts what the sender knows of its file on chunk: the size on chunk
-// 0, and on the final chunk the digest of the whole file, which sum has taken
-// in by then.
-func describe(chunk *pb.FileChunk, size int64, sum hash.Hash) {
-	sum.Write(chunk.GetChunkData())
-
-	if chunk.GetChunkNumber() == 0 {
-		chunk.FileSize = size
-	}
-
-	if chunk.GetIsFinal() {
-		chunk.Sha256 = sum.Sum(nil)
 	}
 }
 
@@ -339,7 +325,7 @@ func (s *backend) startTransfer(ctx context.Context, path string, direction pb.F
 		path:      path,
 		direction: direction,
 		lastChunk: -1,
-		sum:       digest.New(),
+		sum:       sha256.New(),
 		chunks:    make(chan *pb.FileChunk),
 		done:      make(chan struct{}),
 	}
@@ -507,15 +493,15 @@ func (s *backend) deliverUploadChunk(ctx context.Context, chunk *pb.FileChunk) e
 // the client sent with the final chunk. It runs before the final chunk reaches
 // RequestFile, so RequestFile returns the error instead of nil, and a module
 // that acts on the file only once RequestFile returned nil never acts on
-// damaged content. A final chunk without a digest breaks the protocol.
+// damaged content. A final chunk without a valid digest breaks the protocol.
 func (s *backend) verifyUpload(xfer *transfer, want []byte) error {
-	got := xfer.sum.Sum(nil)
+	err := digest.Check(xfer.sum.Sum(nil), want)
 
 	switch {
-	case len(want) == 0:
-		return fmt.Errorf("%w: the final chunk of %q carries no checksum", ErrBadFileTransfer, xfer.path)
-	case !digest.Match(got, want):
-		return fmt.Errorf("%w: %q: want %s, got %s", ErrFileCorrupt, xfer.path, digest.Hex(want), digest.Hex(got))
+	case errors.Is(err, digest.ErrNoDigest):
+		return fmt.Errorf("%w: upload %q: %w", ErrBadFileTransfer, xfer.path, err)
+	case err != nil:
+		return fmt.Errorf("upload %q: %w", xfer.path, err)
 	}
 
 	return nil

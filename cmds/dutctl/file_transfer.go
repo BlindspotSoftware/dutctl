@@ -5,6 +5,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"hash"
@@ -111,7 +113,7 @@ func (m *clientFileTransferManager) registerTransfer(transferID, path, direction
 		transferID: transferID,
 		path:       path,
 		direction:  direction,
-		sum:        digest.New(),
+		sum:        sha256.New(),
 		abort:      make(chan struct{}),
 	}
 
@@ -286,7 +288,7 @@ func (m *clientFileTransferManager) sendUploadInChunks(
 				ChunkOffset: offset,
 				IsFinal:     isFinal,
 			}
-			describeChunk(chunk, size, state.sum)
+			digest.HashAndDescribe(chunk, size, state.sum)
 
 			state.mu.Lock()
 			state.bytes += bytesRead
@@ -308,21 +310,6 @@ func (m *clientFileTransferManager) sendUploadInChunks(
 			}
 		}
 	}()
-}
-
-// describeChunk puts what the sender knows of its file on chunk: the size on
-// chunk 0, and on the final chunk the digest of the whole file, which sum has
-// taken in by then.
-func describeChunk(chunk *pb.FileChunk, size int64, sum hash.Hash) {
-	sum.Write(chunk.GetChunkData())
-
-	if chunk.GetChunkNumber() == 0 {
-		chunk.FileSize = size
-	}
-
-	if chunk.GetIsFinal() {
-		chunk.Sha256 = sum.Sum(nil)
-	}
 }
 
 // handleFileTransferRequest handles a FileTransferRequest from the agent: a
@@ -438,12 +425,9 @@ func (m *clientFileTransferManager) finishDownload(state *clientFileTransferStat
 	sum := state.sum.Sum(nil)
 
 	// Verified before the rename: damaged bytes must not replace the destination.
-	switch {
-	case len(want) == 0:
-		return m.dropTransfer(state.transferID, fmt.Errorf("received file %q: the agent sent no checksum", state.path), stream)
-	case !digest.Match(sum, want):
-		return m.dropTransfer(state.transferID, fmt.Errorf("received file %q: %w: want %s, got %s (%d bytes)",
-			state.path, digest.ErrMismatch, digest.Hex(want), digest.Hex(sum), state.bytes), stream)
+	err := digest.Check(sum, want)
+	if err != nil {
+		return m.dropTransfer(state.transferID, fmt.Errorf("received file %q (%d bytes): %w", state.path, state.bytes, err), stream)
 	}
 
 	state.mu.Lock()
@@ -452,7 +436,7 @@ func (m *clientFileTransferManager) finishDownload(state *clientFileTransferStat
 	state.mu.Unlock()
 
 	// Close reports a failed write-back, for example over NFS, so it is checked.
-	err := file.Close()
+	err = file.Close()
 	if err == nil {
 		err = os.Rename(file.Name(), state.path)
 	}
@@ -464,7 +448,7 @@ func (m *clientFileTransferManager) finishDownload(state *clientFileTransferStat
 	}
 
 	m.removeTransfer(state.transferID)
-	m.report(output.FileTransfer{Direction: "received", Path: state.path, Bytes: state.bytes, SHA256: digest.Hex(sum)})
+	m.report(output.FileTransfer{Direction: "received", Path: state.path, Bytes: state.bytes, SHA256: hex.EncodeToString(sum)})
 
 	err = m.sendTransferComplete(state.transferID, stream)
 	if err != nil {
@@ -521,5 +505,5 @@ func (m *clientFileTransferManager) reportUpload(state *clientFileTransferState)
 	sent, sum := state.bytes, state.sentSum
 	state.mu.Unlock()
 
-	m.report(output.FileTransfer{Direction: "sent", Path: state.path, Bytes: sent, SHA256: digest.Hex(sum)})
+	m.report(output.FileTransfer{Direction: "sent", Path: state.path, Bytes: sent, SHA256: hex.EncodeToString(sum)})
 }

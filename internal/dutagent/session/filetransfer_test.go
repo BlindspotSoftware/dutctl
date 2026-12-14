@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"slices"
@@ -439,7 +440,7 @@ func TestDownloadHappyPath(t *testing.T) {
 		}
 
 		if !bytes.Equal(c.GetSha256(), wantSum) {
-			t.Errorf("chunk %d digest = %s, want %s", i, digest.Hex(c.GetSha256()), digest.Hex(wantSum))
+			t.Errorf("chunk %d digest = %x, want %x", i, c.GetSha256(), wantSum)
 		}
 
 		offset += int64(len(c.GetChunkData()))
@@ -598,10 +599,10 @@ func TestUploadHappyPath(t *testing.T) {
 	}
 }
 
-// TestUploadDigest covers the three digest outcomes of an upload: verified,
-// missing and damaged. A missing or wrong digest makes RequestFile fail before
-// the final chunk reaches the writer, and fails the run, so the client learns
-// of it even when the module ignores the error.
+// TestUploadDigest covers the digest outcomes of an upload: verified, missing,
+// malformed and damaged. A digest that is missing, malformed or wrong makes
+// RequestFile fail before the final chunk reaches the writer, and fails the
+// run, so the client learns of it even when the module ignores the error.
 func TestUploadDigest(t *testing.T) {
 	const content = "firmware payload"
 
@@ -615,7 +616,8 @@ func TestUploadDigest(t *testing.T) {
 	}{
 		{name: "verified", sum: good[:]},
 		{name: "no digest breaks the protocol", sum: nil, wantErr: ErrBadFileTransfer},
-		{name: "mismatch is rejected", sum: wrong[:], wantErr: ErrFileCorrupt},
+		{name: "a short digest breaks the protocol", sum: good[:16], wantErr: ErrBadFileTransfer},
+		{name: "mismatch is rejected", sum: wrong[:], wantErr: digest.ErrMismatch},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stream := newScriptedStream()
@@ -646,7 +648,7 @@ func TestUploadDigest(t *testing.T) {
 				return
 			}
 
-			if !strings.Contains(err.Error(), digest.Hex(tc.sum)) {
+			if errors.Is(err, digest.ErrMismatch) && !strings.Contains(err.Error(), hex.EncodeToString(tc.sum)) {
 				t.Errorf("err = %q, want it to name the expected digest", err)
 			}
 

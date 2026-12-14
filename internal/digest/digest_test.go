@@ -5,53 +5,63 @@
 package digest_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"testing"
 
 	"github.com/BlindspotSoftware/dutctl/internal/digest"
+
+	pb "github.com/BlindspotSoftware/dutctl/protobuf/gen/dutctl/v1"
 )
 
 // knownSum is the SHA-256 of "abc", the canonical NIST test vector, so a change
 // of algorithm cannot pass unnoticed.
 const knownSum = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
-// digestOf digests content in one write.
-func digestOf(content []byte) []byte {
-	h := digest.New()
-	h.Write(content)
+// A file sent in chunks carries its size on the first chunk and the digest of
+// the whole file on the final one.
+func TestHashAndDescribe(t *testing.T) {
+	sum := sha256.New()
+	first := &pb.FileChunk{ChunkNumber: 0, ChunkData: []byte("a")}
+	final := &pb.FileChunk{ChunkNumber: 1, ChunkData: []byte("bc"), IsFinal: true}
 
-	return h.Sum(nil)
-}
+	digest.HashAndDescribe(first, 3, sum)
+	digest.HashAndDescribe(final, 3, sum)
 
-// A file split into chunks digests the same as the whole file.
-func TestNewKnownVector(t *testing.T) {
-	h := digest.New()
-	h.Write([]byte("a"))
-	h.Write([]byte("bc"))
+	if first.GetFileSize() != 3 || first.GetSha256() != nil {
+		t.Errorf("first chunk: size %d, digest %x, want size 3 and no digest", first.GetFileSize(), first.GetSha256())
+	}
 
-	if got := digest.Hex(h.Sum(nil)); got != knownSum {
-		t.Errorf("digest of \"a\" then \"bc\" = %s, want %s", got, knownSum)
+	if got := hex.EncodeToString(final.GetSha256()); final.GetFileSize() != 0 || got != knownSum {
+		t.Errorf("final chunk: size %d, digest %s, want size 0 and digest %s", final.GetFileSize(), got, knownSum)
 	}
 }
 
-func TestNewLength(t *testing.T) {
-	if got := len(digestOf(nil)); got != 32 {
-		t.Errorf("digest length = %d, want 32", got)
-	}
-}
-
-func TestMatch(t *testing.T) {
-	content := []byte("firmware")
-	sum := digestOf(content)
-
-	if !digest.Match(sum, digestOf(content)) {
-		t.Error("Match on identical content = false, want true")
-	}
+// A digest that is missing or has the wrong length breaks the protocol; one of
+// the right length that does not match means damaged content.
+func TestCheck(t *testing.T) {
+	got := sha256.Sum256([]byte("firmware"))
 
 	// A single flipped byte, the shape the transport corruption took.
-	corrupt := append([]byte(nil), content...)
-	corrupt[0] ^= 0x01
+	damaged := got
+	damaged[0] ^= 0x01
 
-	if digest.Match(digestOf(corrupt), sum) {
-		t.Error("Match on altered content = true, want false")
+	for _, tc := range []struct {
+		name string
+		want []byte
+		err  error
+	}{
+		{"match", got[:], nil},
+		{"missing", nil, digest.ErrNoDigest},
+		{"wrong length", got[:31], digest.ErrNoDigest},
+		{"damaged", damaged[:], digest.ErrMismatch},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := digest.Check(got[:], tc.want)
+			if !errors.Is(err, tc.err) {
+				t.Errorf("Check = %v, want %v", err, tc.err)
+			}
+		})
 	}
 }
