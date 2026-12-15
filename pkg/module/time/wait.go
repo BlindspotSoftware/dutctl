@@ -106,6 +106,7 @@ func (w *Wait) Run(ctx context.Context, s module.Session, args ...string) error 
 	}
 
 	s.Printf("Waiting for %s\n", duration)
+	log.FromContext(ctx).Info(fmt.Sprintf("waiting for %s", duration))
 
 	timer := time.NewTimer(duration)
 	defer timer.Stop()
