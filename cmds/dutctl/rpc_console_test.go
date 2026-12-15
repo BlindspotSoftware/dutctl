@@ -508,6 +508,63 @@ func TestRunWithInterruptedEndsTheStream(t *testing.T) {
 	}
 }
 
+// A connection that breaks while a run is under way says that the connection
+// to the agent was lost, rather than in connect's words for a stream that
+// ended in the middle of a message.
+func TestRunRPCConnectionLost(t *testing.T) {
+	broke := make(chan struct{})
+
+	agent := &scriptedAgent{}
+	agent.run = func(stream runStreamServer) error {
+		if _, err := agent.receive(stream); err != nil { // the command
+			return err
+		}
+
+		if err := stream.Send(openRes(1, pb.ConsoleMode_CONSOLE_MODE_LINE)); err != nil {
+			return err
+		}
+
+		<-broke // the connection is gone; the run ends with it
+
+		return nil
+	}
+
+	srv := serveAgent(t, agent)
+	addr := srv.Listener.Addr().String()
+
+	pr, pw := io.Pipe()
+	t.Cleanup(func() { _ = pw.Close() })
+
+	app := newApp(pr, io.Discard, io.Discard, func(int) {}, []string{"dutctl", "-s", addr, "-log", "none"})
+	app.setupRPCClient()
+
+	opened := make(chan struct{}, 1)
+	con := app.console.forRun()
+	con.onConsole = func(open, _ bool) {
+		if open {
+			opened <- struct{}{}
+		}
+	}
+
+	done := make(chan error, 1)
+
+	go func() { done <- app.runWith(context.Background(), con, app.agent(), "dev", "cmd", nil) }()
+
+	<-opened // the run is under way
+
+	srv.CloseClientConnections()
+	close(broke)
+
+	err := <-done
+	if err == nil {
+		t.Fatal("runWith = nil, want the failure of the broken connection")
+	}
+
+	if msg, want := userFacingError(err, addr), "lost the connection to the dutagent at "+addr; msg != want {
+		t.Errorf("the error reads %q, want %q (raw: %v)", msg, want, err)
+	}
+}
+
 // A run on an agent that cannot be reached says so, with the code the
 // connection failed with, rather than that the stream ended.
 func TestRunRPCAgentUnreachable(t *testing.T) {

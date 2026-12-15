@@ -559,6 +559,11 @@ func (r *run) receiveLoop(ctx context.Context) {
 
 			return
 		case err != nil:
+			// A connection that broke reads as connect's own words here, which
+			// the user never sees: userFacingError says that the connection to
+			// the agent was lost instead.
+			slog.Debug("receive routine terminating", "reason", "receive failed", "err", err)
+
 			r.errCh <- fmt.Errorf("receiving RPC message: %w", err)
 
 			return
@@ -719,6 +724,8 @@ func (r *run) reportSendError(err error) {
 
 		return
 	}
+
+	slog.Debug("send routine terminating", "reason", "send failed", "err", err)
 
 	r.errCh <- err
 }
