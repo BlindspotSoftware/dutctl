@@ -399,7 +399,7 @@ func (l *Locker) AutoLock(device, owner, command string) (*Lease, error) {
 		hold:    Hold{Owner: owner, LockedAt: time.Now(), Kind: Busy},
 	}
 	l.busy[device] = append(l.busy[device], lease)
-	l.log.Debug("auto-lock acquired", "device", device, "owner", owner, "command", command)
+	l.log.Info("auto-lock acquired", "device", device, "owner", owner, "command", command)
 
 	return lease, nil
 }
@@ -424,7 +424,7 @@ func (le *Lease) Release() {
 		l.busy[le.device] = slices.Delete(leases, idx, idx+1)
 	}
 
-	l.log.Debug("auto-lock released", "device", le.device, "owner", le.hold.Owner, "command", le.command)
+	l.log.Info("auto-lock released", "device", le.device, "owner", le.hold.Owner, "command", le.command)
 }
 
 // StatusAll returns the effective hold for every device that currently has one.

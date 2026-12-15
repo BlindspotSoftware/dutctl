@@ -164,7 +164,7 @@ func (s *backend) RequestFile(ctx context.Context, name string, w io.Writer) err
 	}
 
 	// Requesting and reading a file is the upstream (client → agent) flow.
-	log.Scope(s.logger(), scopeSessionUpstream).Debug("module requested file", "name", name, "transfer_id", xfer.id)
+	log.Scope(s.logger(), scopeSessionUpstream).Info("module requested file", "name", name, "transfer_id", xfer.id)
 
 	for {
 		select {
@@ -204,7 +204,7 @@ func (s *backend) SendFile(ctx context.Context, name string, size int64, r io.Re
 	}
 
 	// Sending a file to the client is the downstream (agent → client) flow.
-	log.Scope(s.logger(), scopeSessionDownstream).Debug("module sending file", "name", name, "size", size, "transfer_id", xfer.id)
+	log.Scope(s.logger(), scopeSessionDownstream).Info("module sending file", "name", name, "size", size, "transfer_id", xfer.id)
 
 	return s.streamDownload(ctx, xfer, size, r)
 }

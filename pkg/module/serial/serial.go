@@ -321,7 +321,7 @@ func (s *Serial) Run(ctx context.Context, session module.Session, args ...string
 	// the console's stderr; the Print markers of the other modes would land on
 	// the client's stdout among the DUT's bytes.
 	if cfg.interactive {
-		l.Debug("interactive mode; bridging the port to the client's console")
+		l.Info("interactive mode; bridging the port to the client's console")
 
 		con := session.OpenConsole(module.ConsoleOptions{Mode: module.ConsoleRaw})
 
@@ -342,7 +342,7 @@ func (s *Serial) runSequence(
 
 	// Monitor mode: no steps — stream the console until cancelled or -t elapses.
 	if len(cfg.steps) == 0 {
-		log.FromContext(ctx).Debug("monitor mode; streaming until cancelled")
+		log.FromContext(ctx).Info("monitor mode; streaming until cancelled")
 
 		err := eng.monitor(ctx)
 		if err != nil {
