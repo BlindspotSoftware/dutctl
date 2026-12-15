@@ -68,14 +68,18 @@ func moduleError(err error) error {
 
 // brokerError maps a terminal broker error to the connect error that fails the
 // Run: a client protocol violation (session.ErrBadFileTransfer) is
-// CodeInvalidArgument, an already-typed connect error (e.g. CodeCanceled on
-// client disconnect) keeps its code, and anything else is an internal fault.
+// CodeInvalidArgument, a message the agent cannot read
+// (session.ErrUnknownMessage) is CodeFailedPrecondition, as a client of another
+// major version is, an already-typed connect error (e.g. CodeCanceled on client
+// disconnect) keeps its code, and anything else is an internal fault.
 func brokerError(err error) error {
 	var connectErr *connect.Error
 
 	switch {
 	case errors.Is(err, session.ErrBadFileTransfer):
 		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, session.ErrUnknownMessage):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.As(err, &connectErr):
 		return err
 	default:
