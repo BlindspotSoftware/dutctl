@@ -366,6 +366,38 @@ func TestRunRPCUnframedOutputShown(t *testing.T) {
 	}
 }
 
+// An agent of another protocol version sends a message this client cannot read
+// and then waits for an answer, as it does for a file it requested. The client
+// ends the run instead of waiting with it (ADR-0041).
+func TestRunRPCUnreadableMessageEndsTheRun(t *testing.T) {
+	agent := &scriptedAgent{}
+	agent.run = func(stream runStreamServer) error {
+		if _, err := agent.receive(stream); err != nil {
+			return err
+		}
+
+		// A RunResponse with no oneof set: what an unknown field number parses to.
+		if err := stream.Send(&pb.RunResponse{}); err != nil {
+			return err
+		}
+
+		// Wait for the answer, as the agent waits for the file it asked for.
+		// Only the client ending the run ends this receive.
+		for {
+			if _, err := agent.receive(stream); err != nil {
+				return nil
+			}
+		}
+	}
+
+	app, _, _ := newConsoleApp(t, agent, strings.NewReader(""), "")
+
+	err := app.runRPC(context.Background(), "dev", "cmd", nil)
+	if !errors.Is(err, errUnreadableMessage) {
+		t.Fatalf("runRPC = %v, want errUnreadableMessage", err)
+	}
+}
+
 // A download the agent drops without a word, such as one its module cancelled,
 // fails the run when the stream ends, and leaves no file behind.
 func TestRunRPCUnfinishedDownloadFailsTheRun(t *testing.T) {
