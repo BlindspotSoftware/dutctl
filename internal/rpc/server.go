@@ -5,9 +5,13 @@
 package rpc
 
 import (
+	"bufio"
 	"context"
+	"crypto/tls"
+	"io"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/BlindspotSoftware/dutctl/internal/log"
@@ -21,18 +25,20 @@ const readHeaderTimeout = 10 * time.Second
 // outlast it; the caller's process exit then closes what remains.
 const shutdownGracePeriod = 15 * time.Second
 
-// ListenAndServe serves handler on addr over HTTP/2 cleartext (h2c) with HTTP/1 upgrade,
-// applying the standard dutctl server settings. It returns immediately if the
-// address cannot be bound; otherwise it serves until ctx is cancelled (draining
-// in-flight requests) or the server stops on its own — see serve. Callers build
-// the handler (mux + connect handlers + interceptors) and pass it in, and classify
-// the return via ctx.Err(): a cancelled ctx means a graceful stop, otherwise the
-// server failed to serve.
+// ListenAndServe serves handler on addr over HTTP/2 cleartext with prior knowledge
+// (h2c) and HTTP/1.1, applying the standard dutctl server settings. With a key, it
+// serves TLS on the same port: a connection that opens with a TLS handshake gets
+// TLS with key, with HTTP/2 or HTTP/1.1, and any other connection cleartext. It
+// returns immediately if the address cannot be bound; otherwise it serves until ctx
+// is cancelled (draining in-flight requests) or the server stops on its own, see
+// serve. Callers build the handler (mux + connect handlers + interceptors) and pass
+// it in, and classify the return via ctx.Err(): a cancelled ctx means a graceful
+// stop, otherwise the server failed to serve.
 //
-// Once bound, it logs the address it listens on through the logger on ctx: the
-// bound one, so a port 0 in addr shows as the port the system picked, and a
-// client may connect from the moment the line is written.
-func ListenAndServe(ctx context.Context, addr string, handler http.Handler) error {
+// Once bound, it logs the address it listens on through the logger on ctx, and
+// the pin of key: the bound address, so a port 0 in addr shows as the port the
+// system picked, and a client may connect from the moment the line is written.
+func ListenAndServe(ctx context.Context, addr string, key *Key, handler http.Handler) error {
 	var lc net.ListenConfig
 
 	listener, err := lc.Listen(ctx, "tcp", addr)
@@ -40,7 +46,14 @@ func ListenAndServe(ctx context.Context, addr string, handler http.Handler) erro
 		return err
 	}
 
-	log.FromContext(ctx).Info("rpc service listening", "addr", listener.Addr().String())
+	attrs := []any{"addr", listener.Addr().String()}
+
+	if key != nil {
+		attrs = append(attrs, "pin", key.Pin())
+		listener = sniffingListener{Listener: listener, config: key.serverConfig()}
+	}
+
+	log.FromContext(ctx).Info("rpc service listening", attrs...)
 
 	return serve(ctx, listener, handler)
 }
@@ -99,10 +112,102 @@ func newH2CServer(addr string, handler http.Handler) *http.Server {
 		},
 	}
 
-	// Serve HTTP/2 without TLS (h2c), keeping HTTP/1 for upgrade.
+	// Serve HTTP/2 without TLS (h2c), and HTTP/1.1 for the clients that speak it.
 	srv.Protocols = new(http.Protocols)
 	srv.Protocols.SetHTTP1(true)
 	srv.Protocols.SetUnencryptedHTTP2(true)
 
 	return srv
+}
+
+// tlsHandshake is the first byte a TLS client sends, the record type of its
+// ClientHello. No HTTP/1 method and not the HTTP/2 preface start with it.
+const tlsHandshake = 0x16
+
+// sniffingListener serves TLS to a connection that opens with a TLS handshake,
+// and cleartext to any other.
+type sniffingListener struct {
+	net.Listener
+
+	config *tls.Config
+}
+
+// Accept returns the next connection without reading from it, so a client that
+// connects and sends nothing does not hold up the others.
+func (l sniffingListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+
+	return &sniffingConn{Conn: conn, config: l.config}, nil
+}
+
+// sniffingConn decides on its first read or write whether it speaks TLS. It
+// does so in the goroutine the server serves the connection in, under the
+// server's ReadHeaderTimeout, so a client that sends nothing is closed as one
+// without TLS is.
+//
+// The server takes every connection for cleartext and serves the decrypted
+// stream of a TLS one, so a request's TLS field stays nil. Nothing reads it
+// while callers are not authenticated.
+type sniffingConn struct {
+	net.Conn
+
+	config *tls.Config
+	once   sync.Once
+	rw     io.ReadWriter // the TLS connection, or the cleartext one
+	err    error         // why the first byte could not be read
+}
+
+func (c *sniffingConn) Read(data []byte) (int, error) {
+	c.once.Do(c.sniff)
+
+	if c.err != nil {
+		return 0, c.err
+	}
+
+	return c.rw.Read(data)
+}
+
+func (c *sniffingConn) Write(data []byte) (int, error) {
+	c.once.Do(c.sniff)
+
+	if c.err != nil {
+		return 0, c.err
+	}
+
+	return c.rw.Write(data)
+}
+
+// sniff reads the first byte and keeps it for the first read of rw.
+func (c *sniffingConn) sniff() {
+	buffered := bufio.NewReader(c.Conn)
+
+	first, err := buffered.Peek(1)
+	if err != nil {
+		c.err = err
+
+		return
+	}
+
+	conn := &bufferedConn{Conn: c.Conn, r: buffered}
+	if first[0] != tlsHandshake {
+		c.rw = conn
+
+		return
+	}
+
+	c.rw = tls.Server(conn, c.config)
+}
+
+// bufferedConn reads Conn through r, which holds what was read ahead of it.
+type bufferedConn struct {
+	net.Conn
+
+	r *bufio.Reader
+}
+
+func (c *bufferedConn) Read(data []byte) (int, error) {
+	return c.r.Read(data)
 }

@@ -126,15 +126,15 @@ func (a *scriptedAgent) echoUntilEOF(stream runStreamServer, id uint32, mode pb.
 	}
 }
 
-// newConsoleApp serves agent over h2c, as dutagent does, and returns an
-// application wired as newApp wires it, reading stdin and writing to the
-// returned buffers. The run must be started with runRPC.
+// newConsoleApp serves agent over h2c, as dutagent does to an address with
+// http://, and returns an application wired as newApp wires it, reading stdin
+// and writing to the returned buffers. The run must be started with runRPC.
 func newConsoleApp(t *testing.T, agent *scriptedAgent, stdin io.Reader, format string) (*application, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
 
 	var stdout, stderr bytes.Buffer
 
-	args := []string{"dutctl", "-s", serveAgent(t, agent).Listener.Addr().String(), "-log", "none"}
+	args := []string{"dutctl", "-s", "http://" + serveAgent(t, agent).Listener.Addr().String(), "-log", "none"}
 	if format != "" {
 		args = append(args, "-f", format)
 	}
@@ -517,7 +517,9 @@ func TestRunRPCAgentUnreachable(t *testing.T) {
 	srv.CloseClientConnections()
 	srv.Close()
 
-	app := newApp(strings.NewReader(""), io.Discard, io.Discard, func(int) {}, []string{"dutctl", "-s", addr, "-log", "none"})
+	// Over cleartext: a TLS server that took the freed port meanwhile would not
+	// get a key into the user's known_agents.
+	app := newApp(strings.NewReader(""), io.Discard, io.Discard, func(int) {}, []string{"dutctl", "-s", "http://" + addr, "-log", "none"})
 	app.setupRPCClient()
 
 	err := app.runRPC(context.Background(), "dev", "cmd", nil)
@@ -525,7 +527,7 @@ func TestRunRPCAgentUnreachable(t *testing.T) {
 		t.Fatalf("runRPC = %v, want an Unavailable error", err)
 	}
 
-	if msg := userFacingError(err, addr); !strings.HasPrefix(msg, "cannot reach dutagent at "+addr) {
+	if msg := userFacingError(err, "http://"+addr); !strings.HasPrefix(msg, "cannot reach dutagent at http://"+addr) {
 		t.Errorf("the error reads %q", msg)
 	}
 }
