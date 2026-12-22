@@ -80,7 +80,7 @@ The pin is only read, never driven.
 
 `
 const description2Sensor = `
-It is the users responsibility to ensure that the used GPIO pin is not also used by
+It is the user's responsibility to ensure that the used GPIO pin is not also used by
 other modules or otherwise occupied by the system!
 `
 
