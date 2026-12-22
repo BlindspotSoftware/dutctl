@@ -66,8 +66,8 @@ func (a *rpcService) run(ctx context.Context, stream session.Stream, user string
 	defer stopAbort()
 
 	// Module execution is the agent's core orchestration: scope it "agent" and
-	// tag the device and command, which then descend to every record on this path.
-	ctx = log.With(log.WithScope(ctx, "agent"), "device", device, "command", command)
+	// tag the device, command and user, which then descend to every record on this path.
+	ctx = log.With(log.WithScope(ctx, "agent"), "device", device, "command", command, "user", user)
 
 	return runInSession(ctx, stream, cmd.Modules, moduleArgs)
 }

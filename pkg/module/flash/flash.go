@@ -189,7 +189,7 @@ func (f *Flash) Run(ctx context.Context, sesh module.Session, args ...string) er
 	cmdline := f.cmdline(operation, localImagePath)
 	cmdStr := fmt.Sprintf("%s %s", f.Tool, strings.Join(cmdline, " "))
 
-	l.Debug(fmt.Sprintf("executing %s", cmdStr))
+	l.Info(fmt.Sprintf("executing %s", cmdStr))
 	sesh.Printf("Executing: %s\n", cmdStr)
 
 	err = execute(ctx, sesh, f.Tool, cmdline...)
