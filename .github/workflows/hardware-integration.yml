@@ -85,10 +85,10 @@ jobs:
         run: task misc:dummy-binary-for-flashing
 
       - name: Upload to FirmwareCI
-        uses: docker://firmwareci/action:v6.1
+        # Reports on the pull request head, or on the pushed commit.
+        uses: BlindspotSoftware/actions@v8
         with:
-          TOKEN: "${{ secrets.FWCI_TOKEN }}"
-          WORKFLOW_NAME: Hardware-Integration
-          COMMIT_HASH: ${{ github.event.pull_request.head.sha || github.sha }}
-          BINARIES: DUTCTL=${{ steps.filenames.outputs.dutctl_path }};REMOTE_PKG=${{ steps.filenames.outputs.dutctl_pkg_path }};CONFIG=./test/test-dutagent-cfg.yaml;TASKFILE=./.firmwareci/Taskfile.yml;DUMMY_SPI_FLASH_ROM=./.firmwareci/dummy_binary.rom
-          GITHUB_INSTALLATION_ID: 45795153
+          token: ${{ secrets.FWCI_TOKEN }}
+          workflow: Hardware-Integration
+          binaries: DUTCTL=${{ steps.filenames.outputs.dutctl_path }};REMOTE_PKG=${{ steps.filenames.outputs.dutctl_pkg_path }};CONFIG=./test/test-dutagent-cfg.yaml;TASKFILE=./.firmwareci/Taskfile.yml;DUMMY_SPI_FLASH_ROM=./.firmwareci/dummy_binary.rom
+          github_installation_id: 45795153

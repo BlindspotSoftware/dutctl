@@ -111,16 +111,16 @@ jobs:
         run: task misc:dummy-binary-for-flashing
 
       - name: Upload to FirmwareCI
-        uses: docker://firmwareci/action:v6.1
+        uses: BlindspotSoftware/actions@v8
         with:
-          TOKEN: "${{ secrets.FWCI_TOKEN }}"
-          WORKFLOW_NAME: Hardware-Integration
+          token: ${{ secrets.FWCI_TOKEN }}
+          workflow: Hardware-Integration
           # The workflow_run payload carries the pull request head commit. This
           # workflow itself runs on the base branch, so auto-detection would
           # report the wrong commit.
-          COMMIT_HASH: ${{ github.event.workflow_run.head_sha }}
+          commit_hash: ${{ github.event.workflow_run.head_sha }}
           # The fork's branch does not exist in this repository, so the
           # FirmwareCI config has to be resolved against the base branch.
-          BRANCH: main
-          BINARIES: DUTCTL=${{ steps.filenames.outputs.dutctl_path }};REMOTE_PKG=${{ steps.filenames.outputs.dutctl_pkg_path }};CONFIG=./test/test-dutagent-cfg.yaml;TASKFILE=./.firmwareci/Taskfile.yml;DUMMY_SPI_FLASH_ROM=./.firmwareci/dummy_binary.rom
-          GITHUB_INSTALLATION_ID: 45795153
+          branch: main
+          binaries: DUTCTL=${{ steps.filenames.outputs.dutctl_path }};REMOTE_PKG=${{ steps.filenames.outputs.dutctl_pkg_path }};CONFIG=./test/test-dutagent-cfg.yaml;TASKFILE=./.firmwareci/Taskfile.yml;DUMMY_SPI_FLASH_ROM=./.firmwareci/dummy_binary.rom
+          github_installation_id: 45795153
