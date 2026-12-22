@@ -29,6 +29,12 @@ import (
 // "interrupted" status with exit code 130, not as a failure.
 var errInterrupted = errors.New("interrupted")
 
+// errUnreadableMessage ends a run when the agent sends a RunResponse whose
+// oneof this build cannot read. It is a plain error, so userFacingError renders
+// it as it is.
+var errUnreadableMessage = errors.New(
+	"the dutagent sent a message this dutctl cannot read; dutctl and dutagent must come from the same release")
+
 // unaryTimeout bounds each non-streaming RPC. List/Lock/Unlock/Commands/Details
 // are quick request/response round-trips, so a modest per-call deadline catches
 // an unresponsive agent without cutting legitimate work. Connect encodes it as a
@@ -596,7 +602,14 @@ func (r *run) receiveLoop(ctx context.Context) {
 		case *pb.RunResponse_FileTransferResponse:
 			fileErr = r.files.handleFileTransferResponse(msg.FileTransferResponse)
 		default:
-			slog.Warn("unexpected message type", "type", fmt.Sprintf("%T", msg))
+			// An empty oneof: the two do not speak one protocol. Dropping it
+			// wedges the run whenever the agent waits for an answer to it, as
+			// it does for a file it requested, so the run ends here (ADR-0041).
+			slog.Debug("receive routine terminating", "reason", "unreadable message", "type", fmt.Sprintf("%T", msg))
+
+			r.errCh <- errUnreadableMessage
+
+			return
 		}
 
 		// As for the end of input above, a send that fails because the stream

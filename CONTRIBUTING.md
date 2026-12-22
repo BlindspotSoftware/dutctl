@@ -136,6 +136,8 @@ Signed-off-by: Random J Developer <random@developer.example.org>
 
 The `!` makes the break visible at a glance, for example in `git log --oneline`, and the footer text goes into the changelog under BREAKING CHANGES.
 
+**A change that breaks the protocol between dutctl and dutagent is always breaking**, even when no user-facing name changes: a renumbered or removed field, a new kind of `RunRequest` or `RunResponse`, or a message one side starts to expect. The `!` is what gives the next release a version of its own, and that version is what the two compare in the `Dutctl-Version` header ([ADR-0023](docs/decisions/0023-reject-rpcs-from-another-major-version.md)). Without it two protocols ship under one version and the handshake has nothing to go on ([ADR-0041](docs/decisions/0041-fail-a-run-on-a-message-the-peer-cannot-read.md)).
+
 #### Documentation commits
 
 Document your change in the commit that makes it; don't split the documentation off into a separate `docs` commit. A `feat`, `fix` or `refactor` commit brings the doc comments and the README and `docs/` updates it needs, just as it brings its tests. Code and documentation are then reviewed, released and reverted together, and the changelog lists the change once instead of a second time under Documentation.

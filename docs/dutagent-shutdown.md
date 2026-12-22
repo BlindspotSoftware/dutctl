@@ -162,6 +162,7 @@ which can switch a device off; delete flash images; close IPMI connections.
 | module done | the command | free | no | output, exit code 0 |
 | module error or panic | the command; later modules do not run | free | no | `Aborted` "module failed: …", for a panic "module failed: module panicked: …" |
 | stream or protocol error | the command | busy until the module has returned | no | the stream's error |
+| a message the agent cannot read, from a client of another protocol version | the command | busy until the module has returned | no | `FailedPrecondition` "the client sent a message this dutagent cannot read…"; the other way round, dutctl ends the run itself |
 | module does not return after an abort | nothing | stays busy, the agent log warns every 10 s; `unlock force` does not help | no | the same command and other users' commands are refused until the admin ends the agent |
 | reservation expires | the reservation, default 30 min, chosen by the user | free, unless a command runs | no | – |
 | **Admin console, agent machine** | | | | |
