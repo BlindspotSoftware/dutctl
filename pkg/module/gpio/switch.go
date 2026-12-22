@@ -93,6 +93,11 @@ func (s *Switch) Help() string {
 }
 
 func (s *Switch) Init(ctx context.Context) error {
+	err := s.Pin.validate()
+	if err != nil {
+		return err
+	}
+
 	s.gpio = s.backendParser(s.Backend)
 
 	initial := strings.ToLower(s.Initial)
