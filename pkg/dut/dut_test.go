@@ -435,6 +435,32 @@ func TestHelpText(t *testing.T) {
 			}},
 			wantText: "passthrough help",
 		},
+		{
+			name: "description before the passthrough module's help",
+			cmd: Command{
+				Desc: "Flash the BIOS chip",
+				Modules: []Module{
+					{
+						Module: &helpModule{text: "usage: flash <image>"},
+						Config: ModuleConfig{Name: "flash", Passthrough: true},
+					},
+				},
+			},
+			wantText: "Flash the BIOS chip\n\nusage: flash <image>",
+		},
+		{
+			name: "description before the module overview",
+			cmd: Command{
+				Desc: "Switch write protection on",
+				Modules: []Module{
+					{
+						Module: &helpModule{text: "switch"},
+						Config: ModuleConfig{Name: "demo-switch"},
+					},
+				},
+			},
+			wantText: "Switch write protection on\n\nCommand with 1 module(s): demo-switch",
+		},
 	}
 
 	for _, tt := range tests {

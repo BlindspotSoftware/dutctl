@@ -126,7 +126,7 @@ func (x FileTransferRequest_Direction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FileTransferRequest_Direction.Descriptor instead.
 func (FileTransferRequest_Direction) EnumDescriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{19, 0}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{20, 0}
 }
 
 type FileTransferResponse_Status int32
@@ -175,7 +175,7 @@ func (x FileTransferResponse_Status) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FileTransferResponse_Status.Descriptor instead.
 func (FileTransferResponse_Status) EnumDescriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{20, 0}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{21, 0}
 }
 
 // ListRequest is sent by the client to request a list of devices connected to the agent.
@@ -265,6 +265,7 @@ type DeviceInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Lock          *LockState             `protobuf:"bytes,2,opt,name=lock,proto3" json:"lock,omitempty"` // Unset when the device is not locked.
+	Desc          string                 `protobuf:"bytes,3,opt,name=desc,proto3" json:"desc,omitempty"` // The device's description from the agent's configuration, empty if it has none.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -311,6 +312,13 @@ func (x *DeviceInfo) GetLock() *LockState {
 		return x.Lock
 	}
 	return nil
+}
+
+func (x *DeviceInfo) GetDesc() string {
+	if x != nil {
+		return x.Desc
+	}
+	return ""
 }
 
 // LockState describes the lock state of a device. The enclosing DeviceInfo
@@ -425,7 +433,8 @@ func (x *CommandsRequest) GetDevice() string {
 // CommandsResponse is sent by the agent in response to a CommandsRequest.
 type CommandsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Commands      []string               `protobuf:"bytes,1,rep,name=commands,proto3" json:"commands,omitempty"`
+	Commands      []string               `protobuf:"bytes,1,rep,name=commands,proto3" json:"commands,omitempty"` // The command names, in the same order as command_infos.
+	CommandInfos  []*CommandInfo         `protobuf:"bytes,2,rep,name=command_infos,json=commandInfos,proto3" json:"command_infos,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -467,6 +476,66 @@ func (x *CommandsResponse) GetCommands() []string {
 	return nil
 }
 
+func (x *CommandsResponse) GetCommandInfos() []*CommandInfo {
+	if x != nil {
+		return x.CommandInfos
+	}
+	return nil
+}
+
+// CommandInfo describes a single command of a device.
+type CommandInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Desc          string                 `protobuf:"bytes,2,opt,name=desc,proto3" json:"desc,omitempty"` // The command's description from the agent's configuration, empty if it has none.
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommandInfo) Reset() {
+	*x = CommandInfo{}
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommandInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommandInfo) ProtoMessage() {}
+
+func (x *CommandInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommandInfo.ProtoReflect.Descriptor instead.
+func (*CommandInfo) Descriptor() ([]byte, []int) {
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *CommandInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CommandInfo) GetDesc() string {
+	if x != nil {
+		return x.Desc
+	}
+	return ""
+}
+
 // DetailsRequest is sent by the client to request further information for specific
 // device or a specific command. The type of information is defined by keyword.
 type DetailsRequest struct {
@@ -480,7 +549,7 @@ type DetailsRequest struct {
 
 func (x *DetailsRequest) Reset() {
 	*x = DetailsRequest{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[6]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -492,7 +561,7 @@ func (x *DetailsRequest) String() string {
 func (*DetailsRequest) ProtoMessage() {}
 
 func (x *DetailsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[6]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -505,7 +574,7 @@ func (x *DetailsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetailsRequest.ProtoReflect.Descriptor instead.
 func (*DetailsRequest) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{6}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DetailsRequest) GetDevice() string {
@@ -539,7 +608,7 @@ type DetailsResponse struct {
 
 func (x *DetailsResponse) Reset() {
 	*x = DetailsResponse{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[7]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -551,7 +620,7 @@ func (x *DetailsResponse) String() string {
 func (*DetailsResponse) ProtoMessage() {}
 
 func (x *DetailsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[7]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -564,7 +633,7 @@ func (x *DetailsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetailsResponse.ProtoReflect.Descriptor instead.
 func (*DetailsResponse) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{7}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DetailsResponse) GetDetails() string {
@@ -593,7 +662,7 @@ type RunRequest struct {
 
 func (x *RunRequest) Reset() {
 	*x = RunRequest{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[8]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -605,7 +674,7 @@ func (x *RunRequest) String() string {
 func (*RunRequest) ProtoMessage() {}
 
 func (x *RunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[8]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -618,7 +687,7 @@ func (x *RunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunRequest.ProtoReflect.Descriptor instead.
 func (*RunRequest) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{8}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RunRequest) GetMsg() isRunRequest_Msg {
@@ -728,7 +797,7 @@ type RunResponse struct {
 
 func (x *RunResponse) Reset() {
 	*x = RunResponse{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[9]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -740,7 +809,7 @@ func (x *RunResponse) String() string {
 func (*RunResponse) ProtoMessage() {}
 
 func (x *RunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[9]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -753,7 +822,7 @@ func (x *RunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunResponse.ProtoReflect.Descriptor instead.
 func (*RunResponse) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{9}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RunResponse) GetMsg() isRunResponse_Msg {
@@ -884,7 +953,7 @@ type Command struct {
 
 func (x *Command) Reset() {
 	*x = Command{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[10]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -896,7 +965,7 @@ func (x *Command) String() string {
 func (*Command) ProtoMessage() {}
 
 func (x *Command) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[10]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -909,7 +978,7 @@ func (x *Command) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Command.ProtoReflect.Descriptor instead.
 func (*Command) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{10}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Command) GetDevice() string {
@@ -944,7 +1013,7 @@ type Print struct {
 
 func (x *Print) Reset() {
 	*x = Print{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[11]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -956,7 +1025,7 @@ func (x *Print) String() string {
 func (*Print) ProtoMessage() {}
 
 func (x *Print) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[11]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -969,7 +1038,7 @@ func (x *Print) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Print.ProtoReflect.Descriptor instead.
 func (*Print) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{11}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Print) GetText() []byte {
@@ -995,7 +1064,7 @@ type ConsoleOpen struct {
 
 func (x *ConsoleOpen) Reset() {
 	*x = ConsoleOpen{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[12]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1007,7 +1076,7 @@ func (x *ConsoleOpen) String() string {
 func (*ConsoleOpen) ProtoMessage() {}
 
 func (x *ConsoleOpen) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[12]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1020,7 +1089,7 @@ func (x *ConsoleOpen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleOpen.ProtoReflect.Descriptor instead.
 func (*ConsoleOpen) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{12}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ConsoleOpen) GetId() uint32 {
@@ -1048,7 +1117,7 @@ type ConsoleClose struct {
 
 func (x *ConsoleClose) Reset() {
 	*x = ConsoleClose{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[13]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1060,7 +1129,7 @@ func (x *ConsoleClose) String() string {
 func (*ConsoleClose) ProtoMessage() {}
 
 func (x *ConsoleClose) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[13]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1073,7 +1142,7 @@ func (x *ConsoleClose) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleClose.ProtoReflect.Descriptor instead.
 func (*ConsoleClose) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{13}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{14}
 }
 
 // ConsoleInput is sent by the client: the user's input for the open console,
@@ -1089,7 +1158,7 @@ type ConsoleInput struct {
 
 func (x *ConsoleInput) Reset() {
 	*x = ConsoleInput{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[14]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1170,7 @@ func (x *ConsoleInput) String() string {
 func (*ConsoleInput) ProtoMessage() {}
 
 func (x *ConsoleInput) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[14]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1183,7 @@ func (x *ConsoleInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleInput.ProtoReflect.Descriptor instead.
 func (*ConsoleInput) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{14}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ConsoleInput) GetId() uint32 {
@@ -1150,7 +1219,7 @@ type ConsoleOutput struct {
 
 func (x *ConsoleOutput) Reset() {
 	*x = ConsoleOutput{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[15]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1162,7 +1231,7 @@ func (x *ConsoleOutput) String() string {
 func (*ConsoleOutput) ProtoMessage() {}
 
 func (x *ConsoleOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[15]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1175,7 +1244,7 @@ func (x *ConsoleOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleOutput.ProtoReflect.Descriptor instead.
 func (*ConsoleOutput) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{15}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ConsoleOutput) GetData() isConsoleOutput_Data {
@@ -1234,7 +1303,7 @@ type ConsoleControl struct {
 
 func (x *ConsoleControl) Reset() {
 	*x = ConsoleControl{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[16]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1246,7 +1315,7 @@ func (x *ConsoleControl) String() string {
 func (*ConsoleControl) ProtoMessage() {}
 
 func (x *ConsoleControl) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[16]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1259,7 +1328,7 @@ func (x *ConsoleControl) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleControl.ProtoReflect.Descriptor instead.
 func (*ConsoleControl) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{16}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ConsoleControl) GetId() uint32 {
@@ -1308,7 +1377,7 @@ type ConsoleEof struct {
 
 func (x *ConsoleEof) Reset() {
 	*x = ConsoleEof{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[17]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1320,7 +1389,7 @@ func (x *ConsoleEof) String() string {
 func (*ConsoleEof) ProtoMessage() {}
 
 func (x *ConsoleEof) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[17]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1333,7 +1402,7 @@ func (x *ConsoleEof) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleEof.ProtoReflect.Descriptor instead.
 func (*ConsoleEof) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{17}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{18}
 }
 
 // FileChunk carries part of a file, from the side that has the file. A chunk
@@ -1353,7 +1422,7 @@ type FileChunk struct {
 
 func (x *FileChunk) Reset() {
 	*x = FileChunk{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[18]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1365,7 +1434,7 @@ func (x *FileChunk) String() string {
 func (*FileChunk) ProtoMessage() {}
 
 func (x *FileChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[18]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1378,7 +1447,7 @@ func (x *FileChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileChunk.ProtoReflect.Descriptor instead.
 func (*FileChunk) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{18}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *FileChunk) GetTransferId() string {
@@ -1437,7 +1506,7 @@ type FileTransferRequest struct {
 
 func (x *FileTransferRequest) Reset() {
 	*x = FileTransferRequest{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[19]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1518,7 @@ func (x *FileTransferRequest) String() string {
 func (*FileTransferRequest) ProtoMessage() {}
 
 func (x *FileTransferRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[19]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1531,7 @@ func (x *FileTransferRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileTransferRequest.ProtoReflect.Descriptor instead.
 func (*FileTransferRequest) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{19}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *FileTransferRequest) GetTransferId() string {
@@ -1500,7 +1569,7 @@ type FileTransferResponse struct {
 
 func (x *FileTransferResponse) Reset() {
 	*x = FileTransferResponse{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[20]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1512,7 +1581,7 @@ func (x *FileTransferResponse) String() string {
 func (*FileTransferResponse) ProtoMessage() {}
 
 func (x *FileTransferResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[20]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1525,7 +1594,7 @@ func (x *FileTransferResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileTransferResponse.ProtoReflect.Descriptor instead.
 func (*FileTransferResponse) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{20}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *FileTransferResponse) GetTransferId() string {
@@ -1566,7 +1635,7 @@ type LockRequest struct {
 
 func (x *LockRequest) Reset() {
 	*x = LockRequest{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[21]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1578,7 +1647,7 @@ func (x *LockRequest) String() string {
 func (*LockRequest) ProtoMessage() {}
 
 func (x *LockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[21]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1591,7 +1660,7 @@ func (x *LockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockRequest.ProtoReflect.Descriptor instead.
 func (*LockRequest) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{21}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *LockRequest) GetDevice() string {
@@ -1619,7 +1688,7 @@ type LockResponse struct {
 
 func (x *LockResponse) Reset() {
 	*x = LockResponse{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[22]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1631,7 +1700,7 @@ func (x *LockResponse) String() string {
 func (*LockResponse) ProtoMessage() {}
 
 func (x *LockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[22]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1644,7 +1713,7 @@ func (x *LockResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockResponse.ProtoReflect.Descriptor instead.
 func (*LockResponse) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{22}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *LockResponse) GetDevice() string {
@@ -1673,7 +1742,7 @@ type UnlockRequest struct {
 
 func (x *UnlockRequest) Reset() {
 	*x = UnlockRequest{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[23]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1685,7 +1754,7 @@ func (x *UnlockRequest) String() string {
 func (*UnlockRequest) ProtoMessage() {}
 
 func (x *UnlockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[23]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1698,7 +1767,7 @@ func (x *UnlockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlockRequest.ProtoReflect.Descriptor instead.
 func (*UnlockRequest) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{23}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UnlockRequest) GetDevice() string {
@@ -1724,7 +1793,7 @@ type UnlockResponse struct {
 
 func (x *UnlockResponse) Reset() {
 	*x = UnlockResponse{}
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[24]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1736,7 +1805,7 @@ func (x *UnlockResponse) String() string {
 func (*UnlockResponse) ProtoMessage() {}
 
 func (x *UnlockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dutctl_v1_dutctl_proto_msgTypes[24]
+	mi := &file_dutctl_v1_dutctl_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1749,7 +1818,7 @@ func (x *UnlockResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlockResponse.ProtoReflect.Descriptor instead.
 func (*UnlockResponse) Descriptor() ([]byte, []int) {
-	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{24}
+	return file_dutctl_v1_dutctl_proto_rawDescGZIP(), []int{25}
 }
 
 var File_dutctl_v1_dutctl_proto protoreflect.FileDescriptor
@@ -1759,20 +1828,25 @@ const file_dutctl_v1_dutctl_proto_rawDesc = "" +
 	"\x16dutctl/v1/dutctl.proto\x12\tdutctl.v1\"\r\n" +
 	"\vListRequest\"?\n" +
 	"\fListResponse\x12/\n" +
-	"\adevices\x18\x01 \x03(\v2\x15.dutctl.v1.DeviceInfoR\adevices\"J\n" +
+	"\adevices\x18\x01 \x03(\v2\x15.dutctl.v1.DeviceInfoR\adevices\"^\n" +
 	"\n" +
 	"DeviceInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12(\n" +
-	"\x04lock\x18\x02 \x01(\v2\x14.dutctl.v1.LockStateR\x04lock\"]\n" +
+	"\x04lock\x18\x02 \x01(\v2\x14.dutctl.v1.LockStateR\x04lock\x12\x12\n" +
+	"\x04desc\x18\x03 \x01(\tR\x04desc\"]\n" +
 	"\tLockState\x12\x14\n" +
 	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x1b\n" +
 	"\tlocked_at\x18\x02 \x01(\x03R\blockedAt\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x03 \x01(\x03R\texpiresAt\")\n" +
 	"\x0fCommandsRequest\x12\x16\n" +
-	"\x06device\x18\x01 \x01(\tR\x06device\".\n" +
+	"\x06device\x18\x01 \x01(\tR\x06device\"k\n" +
 	"\x10CommandsResponse\x12\x1a\n" +
-	"\bcommands\x18\x01 \x03(\tR\bcommands\"\\\n" +
+	"\bcommands\x18\x01 \x03(\tR\bcommands\x12;\n" +
+	"\rcommand_infos\x18\x02 \x03(\v2\x16.dutctl.v1.CommandInfoR\fcommandInfos\"5\n" +
+	"\vCommandInfo\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04desc\x18\x02 \x01(\tR\x04desc\"\\\n" +
 	"\x0eDetailsRequest\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\x12\x18\n" +
@@ -1885,7 +1959,7 @@ func file_dutctl_v1_dutctl_proto_rawDescGZIP() []byte {
 }
 
 var file_dutctl_v1_dutctl_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_dutctl_v1_dutctl_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_dutctl_v1_dutctl_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_dutctl_v1_dutctl_proto_goTypes = []any{
 	(ConsoleMode)(0),                   // 0: dutctl.v1.ConsoleMode
 	(FileTransferRequest_Direction)(0), // 1: dutctl.v1.FileTransferRequest.Direction
@@ -1896,63 +1970,65 @@ var file_dutctl_v1_dutctl_proto_goTypes = []any{
 	(*LockState)(nil),                  // 6: dutctl.v1.LockState
 	(*CommandsRequest)(nil),            // 7: dutctl.v1.CommandsRequest
 	(*CommandsResponse)(nil),           // 8: dutctl.v1.CommandsResponse
-	(*DetailsRequest)(nil),             // 9: dutctl.v1.DetailsRequest
-	(*DetailsResponse)(nil),            // 10: dutctl.v1.DetailsResponse
-	(*RunRequest)(nil),                 // 11: dutctl.v1.RunRequest
-	(*RunResponse)(nil),                // 12: dutctl.v1.RunResponse
-	(*Command)(nil),                    // 13: dutctl.v1.Command
-	(*Print)(nil),                      // 14: dutctl.v1.Print
-	(*ConsoleOpen)(nil),                // 15: dutctl.v1.ConsoleOpen
-	(*ConsoleClose)(nil),               // 16: dutctl.v1.ConsoleClose
-	(*ConsoleInput)(nil),               // 17: dutctl.v1.ConsoleInput
-	(*ConsoleOutput)(nil),              // 18: dutctl.v1.ConsoleOutput
-	(*ConsoleControl)(nil),             // 19: dutctl.v1.ConsoleControl
-	(*ConsoleEof)(nil),                 // 20: dutctl.v1.ConsoleEof
-	(*FileChunk)(nil),                  // 21: dutctl.v1.FileChunk
-	(*FileTransferRequest)(nil),        // 22: dutctl.v1.FileTransferRequest
-	(*FileTransferResponse)(nil),       // 23: dutctl.v1.FileTransferResponse
-	(*LockRequest)(nil),                // 24: dutctl.v1.LockRequest
-	(*LockResponse)(nil),               // 25: dutctl.v1.LockResponse
-	(*UnlockRequest)(nil),              // 26: dutctl.v1.UnlockRequest
-	(*UnlockResponse)(nil),             // 27: dutctl.v1.UnlockResponse
+	(*CommandInfo)(nil),                // 9: dutctl.v1.CommandInfo
+	(*DetailsRequest)(nil),             // 10: dutctl.v1.DetailsRequest
+	(*DetailsResponse)(nil),            // 11: dutctl.v1.DetailsResponse
+	(*RunRequest)(nil),                 // 12: dutctl.v1.RunRequest
+	(*RunResponse)(nil),                // 13: dutctl.v1.RunResponse
+	(*Command)(nil),                    // 14: dutctl.v1.Command
+	(*Print)(nil),                      // 15: dutctl.v1.Print
+	(*ConsoleOpen)(nil),                // 16: dutctl.v1.ConsoleOpen
+	(*ConsoleClose)(nil),               // 17: dutctl.v1.ConsoleClose
+	(*ConsoleInput)(nil),               // 18: dutctl.v1.ConsoleInput
+	(*ConsoleOutput)(nil),              // 19: dutctl.v1.ConsoleOutput
+	(*ConsoleControl)(nil),             // 20: dutctl.v1.ConsoleControl
+	(*ConsoleEof)(nil),                 // 21: dutctl.v1.ConsoleEof
+	(*FileChunk)(nil),                  // 22: dutctl.v1.FileChunk
+	(*FileTransferRequest)(nil),        // 23: dutctl.v1.FileTransferRequest
+	(*FileTransferResponse)(nil),       // 24: dutctl.v1.FileTransferResponse
+	(*LockRequest)(nil),                // 25: dutctl.v1.LockRequest
+	(*LockResponse)(nil),               // 26: dutctl.v1.LockResponse
+	(*UnlockRequest)(nil),              // 27: dutctl.v1.UnlockRequest
+	(*UnlockResponse)(nil),             // 28: dutctl.v1.UnlockResponse
 }
 var file_dutctl_v1_dutctl_proto_depIdxs = []int32{
 	5,  // 0: dutctl.v1.ListResponse.devices:type_name -> dutctl.v1.DeviceInfo
 	6,  // 1: dutctl.v1.DeviceInfo.lock:type_name -> dutctl.v1.LockState
-	13, // 2: dutctl.v1.RunRequest.command:type_name -> dutctl.v1.Command
-	17, // 3: dutctl.v1.RunRequest.console_input:type_name -> dutctl.v1.ConsoleInput
-	19, // 4: dutctl.v1.RunRequest.console_control:type_name -> dutctl.v1.ConsoleControl
-	21, // 5: dutctl.v1.RunRequest.file_chunk:type_name -> dutctl.v1.FileChunk
-	23, // 6: dutctl.v1.RunRequest.file_transfer_response:type_name -> dutctl.v1.FileTransferResponse
-	14, // 7: dutctl.v1.RunResponse.print:type_name -> dutctl.v1.Print
-	15, // 8: dutctl.v1.RunResponse.console_open:type_name -> dutctl.v1.ConsoleOpen
-	18, // 9: dutctl.v1.RunResponse.console_output:type_name -> dutctl.v1.ConsoleOutput
-	16, // 10: dutctl.v1.RunResponse.console_close:type_name -> dutctl.v1.ConsoleClose
-	22, // 11: dutctl.v1.RunResponse.file_transfer_request:type_name -> dutctl.v1.FileTransferRequest
-	21, // 12: dutctl.v1.RunResponse.file_chunk:type_name -> dutctl.v1.FileChunk
-	23, // 13: dutctl.v1.RunResponse.file_transfer_response:type_name -> dutctl.v1.FileTransferResponse
-	0,  // 14: dutctl.v1.ConsoleOpen.mode:type_name -> dutctl.v1.ConsoleMode
-	20, // 15: dutctl.v1.ConsoleControl.eof:type_name -> dutctl.v1.ConsoleEof
-	1,  // 16: dutctl.v1.FileTransferRequest.direction:type_name -> dutctl.v1.FileTransferRequest.Direction
-	2,  // 17: dutctl.v1.FileTransferResponse.status:type_name -> dutctl.v1.FileTransferResponse.Status
-	6,  // 18: dutctl.v1.LockResponse.lock:type_name -> dutctl.v1.LockState
-	3,  // 19: dutctl.v1.DeviceService.List:input_type -> dutctl.v1.ListRequest
-	7,  // 20: dutctl.v1.DeviceService.Commands:input_type -> dutctl.v1.CommandsRequest
-	9,  // 21: dutctl.v1.DeviceService.Details:input_type -> dutctl.v1.DetailsRequest
-	11, // 22: dutctl.v1.DeviceService.Run:input_type -> dutctl.v1.RunRequest
-	24, // 23: dutctl.v1.DeviceService.Lock:input_type -> dutctl.v1.LockRequest
-	26, // 24: dutctl.v1.DeviceService.Unlock:input_type -> dutctl.v1.UnlockRequest
-	4,  // 25: dutctl.v1.DeviceService.List:output_type -> dutctl.v1.ListResponse
-	8,  // 26: dutctl.v1.DeviceService.Commands:output_type -> dutctl.v1.CommandsResponse
-	10, // 27: dutctl.v1.DeviceService.Details:output_type -> dutctl.v1.DetailsResponse
-	12, // 28: dutctl.v1.DeviceService.Run:output_type -> dutctl.v1.RunResponse
-	25, // 29: dutctl.v1.DeviceService.Lock:output_type -> dutctl.v1.LockResponse
-	27, // 30: dutctl.v1.DeviceService.Unlock:output_type -> dutctl.v1.UnlockResponse
-	25, // [25:31] is the sub-list for method output_type
-	19, // [19:25] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	9,  // 2: dutctl.v1.CommandsResponse.command_infos:type_name -> dutctl.v1.CommandInfo
+	14, // 3: dutctl.v1.RunRequest.command:type_name -> dutctl.v1.Command
+	18, // 4: dutctl.v1.RunRequest.console_input:type_name -> dutctl.v1.ConsoleInput
+	20, // 5: dutctl.v1.RunRequest.console_control:type_name -> dutctl.v1.ConsoleControl
+	22, // 6: dutctl.v1.RunRequest.file_chunk:type_name -> dutctl.v1.FileChunk
+	24, // 7: dutctl.v1.RunRequest.file_transfer_response:type_name -> dutctl.v1.FileTransferResponse
+	15, // 8: dutctl.v1.RunResponse.print:type_name -> dutctl.v1.Print
+	16, // 9: dutctl.v1.RunResponse.console_open:type_name -> dutctl.v1.ConsoleOpen
+	19, // 10: dutctl.v1.RunResponse.console_output:type_name -> dutctl.v1.ConsoleOutput
+	17, // 11: dutctl.v1.RunResponse.console_close:type_name -> dutctl.v1.ConsoleClose
+	23, // 12: dutctl.v1.RunResponse.file_transfer_request:type_name -> dutctl.v1.FileTransferRequest
+	22, // 13: dutctl.v1.RunResponse.file_chunk:type_name -> dutctl.v1.FileChunk
+	24, // 14: dutctl.v1.RunResponse.file_transfer_response:type_name -> dutctl.v1.FileTransferResponse
+	0,  // 15: dutctl.v1.ConsoleOpen.mode:type_name -> dutctl.v1.ConsoleMode
+	21, // 16: dutctl.v1.ConsoleControl.eof:type_name -> dutctl.v1.ConsoleEof
+	1,  // 17: dutctl.v1.FileTransferRequest.direction:type_name -> dutctl.v1.FileTransferRequest.Direction
+	2,  // 18: dutctl.v1.FileTransferResponse.status:type_name -> dutctl.v1.FileTransferResponse.Status
+	6,  // 19: dutctl.v1.LockResponse.lock:type_name -> dutctl.v1.LockState
+	3,  // 20: dutctl.v1.DeviceService.List:input_type -> dutctl.v1.ListRequest
+	7,  // 21: dutctl.v1.DeviceService.Commands:input_type -> dutctl.v1.CommandsRequest
+	10, // 22: dutctl.v1.DeviceService.Details:input_type -> dutctl.v1.DetailsRequest
+	12, // 23: dutctl.v1.DeviceService.Run:input_type -> dutctl.v1.RunRequest
+	25, // 24: dutctl.v1.DeviceService.Lock:input_type -> dutctl.v1.LockRequest
+	27, // 25: dutctl.v1.DeviceService.Unlock:input_type -> dutctl.v1.UnlockRequest
+	4,  // 26: dutctl.v1.DeviceService.List:output_type -> dutctl.v1.ListResponse
+	8,  // 27: dutctl.v1.DeviceService.Commands:output_type -> dutctl.v1.CommandsResponse
+	11, // 28: dutctl.v1.DeviceService.Details:output_type -> dutctl.v1.DetailsResponse
+	13, // 29: dutctl.v1.DeviceService.Run:output_type -> dutctl.v1.RunResponse
+	26, // 30: dutctl.v1.DeviceService.Lock:output_type -> dutctl.v1.LockResponse
+	28, // 31: dutctl.v1.DeviceService.Unlock:output_type -> dutctl.v1.UnlockResponse
+	26, // [26:32] is the sub-list for method output_type
+	20, // [20:26] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_dutctl_v1_dutctl_proto_init() }
@@ -1960,14 +2036,14 @@ func file_dutctl_v1_dutctl_proto_init() {
 	if File_dutctl_v1_dutctl_proto != nil {
 		return
 	}
-	file_dutctl_v1_dutctl_proto_msgTypes[8].OneofWrappers = []any{
+	file_dutctl_v1_dutctl_proto_msgTypes[9].OneofWrappers = []any{
 		(*RunRequest_Command)(nil),
 		(*RunRequest_ConsoleInput)(nil),
 		(*RunRequest_ConsoleControl)(nil),
 		(*RunRequest_FileChunk)(nil),
 		(*RunRequest_FileTransferResponse)(nil),
 	}
-	file_dutctl_v1_dutctl_proto_msgTypes[9].OneofWrappers = []any{
+	file_dutctl_v1_dutctl_proto_msgTypes[10].OneofWrappers = []any{
 		(*RunResponse_Print)(nil),
 		(*RunResponse_ConsoleOpen)(nil),
 		(*RunResponse_ConsoleOutput)(nil),
@@ -1976,11 +2052,11 @@ func file_dutctl_v1_dutctl_proto_init() {
 		(*RunResponse_FileChunk)(nil),
 		(*RunResponse_FileTransferResponse)(nil),
 	}
-	file_dutctl_v1_dutctl_proto_msgTypes[15].OneofWrappers = []any{
+	file_dutctl_v1_dutctl_proto_msgTypes[16].OneofWrappers = []any{
 		(*ConsoleOutput_Stdout)(nil),
 		(*ConsoleOutput_Stderr)(nil),
 	}
-	file_dutctl_v1_dutctl_proto_msgTypes[16].OneofWrappers = []any{
+	file_dutctl_v1_dutctl_proto_msgTypes[17].OneofWrappers = []any{
 		(*ConsoleControl_Eof)(nil),
 	}
 	type x struct{}
@@ -1989,7 +2065,7 @@ func file_dutctl_v1_dutctl_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dutctl_v1_dutctl_proto_rawDesc), len(file_dutctl_v1_dutctl_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   25,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
