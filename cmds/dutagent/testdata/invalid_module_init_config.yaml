@@ -1,5 +1,4 @@
 ---
-version: 1.0.0-alpha.1
 devices:
   device1:
     desc: "Device 1"

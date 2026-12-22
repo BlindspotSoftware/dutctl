@@ -14,7 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Tests for the full config struct YAML decode path (version + devices wrapper).
+// Tests for the full config struct YAML decode path (the devices wrapper).
 // Devlist/Device/Command/Module parsing should be tested in the respective packages.
 
 func loadTestdata(t *testing.T, name string) []byte {
@@ -40,6 +40,27 @@ func TestValidConfig(t *testing.T) {
 
 	if len(cfg.Devices) != 1 {
 		t.Errorf("device count: want 1, got %d", len(cfg.Devices))
+	}
+}
+
+// A configuration of an earlier release starts with a version key, which never
+// had an effect. It still loads, whatever its value.
+func TestConfigIgnoresVersion(t *testing.T) {
+	devices := "devices:\n  dev:\n    cmds:\n      cmd:\n        uses:\n          - module: wrap-print\n"
+
+	for _, version := range []string{"version: 1.0.0-beta.2\n", "version: 0\n", "version:\n"} {
+		var cfg config
+
+		err := yaml.Unmarshal([]byte(version+devices), &cfg)
+		if err != nil {
+			t.Errorf("%q: unexpected error: %v", version, err)
+
+			continue
+		}
+
+		if len(cfg.Devices) != 1 {
+			t.Errorf("%q: device count: want 1, got %d", version, len(cfg.Devices))
+		}
 	}
 }
 

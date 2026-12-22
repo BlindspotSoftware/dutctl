@@ -19,8 +19,10 @@ Commands support three approaches for arguments: static values, passthrough modu
 
 | Attribute | Type                          | Default | Description                                                      | Mandatory |
 |-----------|-------------------------------|---------|------------------------------------------------------------------|-----------|
-| version   | string                        |         | Version of this config schema. dutagent does not check it.       | no        |
 | devices   | map[string] [Device](#device) |         | Devices-under-test (DUTs) connected to this agent, keyed by name | yes       |
+
+Configurations written for earlier releases may start with a `version` key. It never had an effect, and dutagent
+ignores it, so such a configuration loads as it is.
 
 ### Device
 

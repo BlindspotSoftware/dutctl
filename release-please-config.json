@@ -52,19 +52,7 @@
         ".": {
             "extra-files": [
                 "internal/buildinfo/version.go",
-                "README.md",
-                {
-                    "type": "yaml",
-                    "path": "cmds/exp/contrib/*.yaml",
-                    "glob": true,
-                    "jsonpath": "$.version"
-                },
-                {
-                    "type": "yaml",
-                    "path": "pkg/module/*/*-example-cfg.yml",
-                    "glob": true,
-                    "jsonpath": "$.version"
-                }
+                "README.md"
             ]
         }
     }

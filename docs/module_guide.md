@@ -131,7 +131,6 @@ It can be configured with:
 
 ```yaml
 ---
-version: 0
 devices:
   some-device:
     desc: Example device
