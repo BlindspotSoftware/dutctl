@@ -20,3 +20,15 @@ devices:
               host: enigma
               user: oscar
               privatekey: ./keys/id_ed25519
+  bmc:
+    desc: A BMC with an old SSH server
+    cmds:
+      ssh:
+        desc: "The SSH server resets the handshake when offered more than 20 host key algorithms."
+        uses:
+          - module: ssh
+            passthrough: true
+            with:
+              host: bmc
+              password: secret
+              hostkeyalgorithms: [ssh-ed25519, rsa-sha2-256, ssh-rsa]
