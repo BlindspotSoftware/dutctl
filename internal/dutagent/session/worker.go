@@ -21,6 +21,12 @@ import (
 // treating it as an internal fault.
 var ErrBadFileTransfer = errors.New("bad file transfer")
 
+// ErrUnknownMessage marks a RunRequest whose oneof this agent cannot read (the
+// client set a field number this build's protobuf does not have), so the RPC
+// layer can map it to CodeFailedPrecondition: only a rebuilt peer can serve
+// the run.
+var ErrUnknownMessage = errors.New("unknown message")
+
 // response frames the event for the client: a ConsoleOpen with the console's
 // id and mode, or a ConsoleClose.
 func (e consoleEvent) response() *pb.RunResponse {
@@ -165,7 +171,8 @@ func toClientWorker(ctx context.Context, stream Stream, s *backend) error {
 // input and control to the open console, and file-transfer messages (chunks
 // and responses) to the transfer they belong to. It loops until ctx is
 // cancelled or the client closes the stream with io.EOF (both returning nil),
-// or a stream error occurs (returning that error).
+// or a stream error occurs (returning that error), and a message this build
+// cannot read ends it with ErrUnknownMessage.
 //
 //nolint:cyclop,funlen,gocognit // one loop over every message the client sends, beside a receiving goroutine
 func fromClientWorker(ctx context.Context, stream Stream, s *backend) error {
@@ -265,7 +272,11 @@ func fromClientWorker(ctx context.Context, stream Stream, s *backend) error {
 				// here; it should not arrive during an active session.
 
 			default:
-				l.Warn("unexpected message type", "type", fmt.Sprintf("%T", msg))
+				// An empty oneof: the two do not speak one protocol. Dropping
+				// it wedges the run whenever the client waits for an answer to
+				// it, so the run ends here (ADR-0041).
+				return fmt.Errorf("%w: the client sent a message this dutagent cannot read; "+
+					"dutctl and dutagent must come from the same release", ErrUnknownMessage)
 			}
 		}
 	}

@@ -1018,9 +1018,11 @@ func TestRunHoldsDeviceUntilModulesReturn(t *testing.T) {
 	tests := []struct {
 		name string
 		// breakUpload makes the module request a file, and the client answer
-		// with a chunk out of sequence. Without it or agentAborts, the client
-		// cancels and hangs up.
+		// with a chunk out of sequence; unreadable the same, with a message the
+		// agent cannot read. Without either or agentAborts, the client cancels
+		// and hangs up.
 		breakUpload bool
+		unreadable  bool
 		agentAborts bool // the agent aborts its running commands while stopping
 		wantCode    connect.Code
 		wantCause   error // the cause the module's context reports
@@ -1044,6 +1046,15 @@ func TestRunHoldsDeviceUntilModulesReturn(t *testing.T) {
 			wantCode:    connect.CodeInvalidArgument,
 			wantCause:   session.ErrBadFileTransfer,
 		},
+		{
+			// Before ADR-0041 the agent dropped such a message, and the module
+			// waited for its file until the agent was restarted, holding the
+			// device.
+			name:       "client sends a message the agent cannot read",
+			unreadable: true,
+			wantCode:   connect.CodeFailedPrecondition,
+			wantCause:  session.ErrUnknownMessage,
+		},
 	}
 
 	for _, tt := range tests {
@@ -1060,8 +1071,8 @@ func TestRunHoldsDeviceUntilModulesReturn(t *testing.T) {
 			svc = newRunService(func(ctx context.Context, s module.Session, _ ...string) error {
 				close(started)
 
-				if tt.breakUpload {
-					// Returns once the broken file protocol ended the run.
+				if tt.breakUpload || tt.unreadable {
+					// Returns once the client's bad message ended the run.
 					_ = s.RequestFile(ctx, "image.bin", io.Discard)
 				}
 
@@ -1108,6 +1119,14 @@ func TestRunHoldsDeviceUntilModulesReturn(t *testing.T) {
 				stream.push(&pb.RunRequest{Msg: &pb.RunRequest_FileChunk{
 					FileChunk: &pb.FileChunk{TransferId: id, ChunkNumber: 1},
 				}})
+			case tt.unreadable:
+				stream.awaitSent(t, func(res *pb.RunResponse) bool {
+					return res.GetFileTransferRequest().GetDirection() == pb.FileTransferRequest_DIRECTION_UPLOAD
+				})
+
+				// A RunRequest with no oneof set: what an unknown field number
+				// parses to.
+				stream.push(&pb.RunRequest{})
 			case tt.agentAborts:
 				abortAgent(errAbortedByShutdown)
 			default:

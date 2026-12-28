@@ -49,6 +49,11 @@ go install github.com/BlindspotSoftware/dutctl/cmds/dutagent@v1.0.0-beta.2
 ```
 <!-- x-release-please-end -->
 
+**Install both from the same release**, and redeploy both when you update one. The two speak one
+protocol, and it still changes between pre-releases: a client and an agent from different releases
+fail the first command that uses a part of the protocol they disagree on. `dutctl version` and
+`dutagent -v` name the version and the revision of a build.
+
 
 1. **Start the DUT Agent**
    ```bash

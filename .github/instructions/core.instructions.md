@@ -10,7 +10,7 @@ mistake here does not fail one command: it blocks a run forever, keeps a device 
 ends the agent with every run on it. Review every new goroutine, channel operation, lock and timer
 here with care: what ends it, and what happens to it when the run is torn down. The decisions in
 force here are ADR-0007, ADR-0017, ADR-0021, ADR-0025, ADR-0027, ADR-0029, ADR-0031, ADR-0032,
-ADR-0035, ADR-0036 and ADR-0040; GEN-1, GEN-2 and GEN-3 say when a change needs a new or
+ADR-0035, ADR-0036, ADR-0040 and ADR-0041; GEN-1, GEN-2 and GEN-3 say when a change needs a new or
 superseding ADR or is breaking.
 
 ## Session and channels
@@ -25,9 +25,9 @@ superseding ADR or is breaking.
   output keeps its order. Only `toClientWorker` sends on the stream, as connect forbids
   concurrent sends: the module's output, the console events, and the request, the chunks and the
   end of each transfer, which `RequestFile` and `SendFile` hand over `fileOut`.
-  `fromClientWorker` sends nothing, and a broken file transfer message from the client ends the
-  run. `fromClientWorker` hands an upload chunk to `RequestFile` over an unbuffered channel and
-  holds no lock while it waits.
+  `fromClientWorker` sends nothing, and a broken file transfer message from the client, or one
+  this build cannot read, ends the run. `fromClientWorker` hands an upload chunk to `RequestFile`
+  over an unbuffered channel and holds no lock while it waits.
   → https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0040-transfer-files-in-chunks-over-the-run-stream.md#decision-outcome
 - [CORE-3] `Broker.Start` sets the fields that the module-facing methods read without a lock (the
   channels, `done`, `log`) before it starts the workers, and nothing reassigns them later. The
@@ -97,7 +97,8 @@ superseding ADR or is breaking.
   request, such as an unknown keyword, arguments that do not resolve, a negative lock duration or a
   malformed file transfer; FailedPrecondition when a valid request cannot be served now, such as a
   device another owner holds or that already runs the command, nothing to unlock, a forced unlock
-  of a busy device, a client of another major version or a stopping agent; PermissionDenied for
+  of a busy device, a client of another major version, a client whose message the agent cannot read,
+  or a stopping agent; PermissionDenied for
   releasing another owner's lock; Unauthenticated for locking, or a release without force, by a
   caller without a name; Aborted for a failed module, a run that broke off before its command
   came, or a run aborted by the stop; Internal for anything else, while a connect error from the

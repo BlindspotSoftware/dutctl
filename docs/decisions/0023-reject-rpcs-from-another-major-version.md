@@ -74,6 +74,9 @@ warns, and a major difference is rejected with `FailedPrecondition`.
   pre-release train.
 - [ADR-0028](0028-tier-the-public-interfaces-for-v1-0-0.md): which interfaces are promised
   stable from v1.0.0.
+- [ADR-0041](0041-fail-a-run-on-a-message-the-peer-cannot-read.md): backs this
+  handshake up between two releases, where it cannot see, and requires a
+  breaking protocol change to raise the version this compares.
 - [internal/rpc/version.go](../../internal/rpc/version.go): the two
   interceptors; [pkg/headers](../../pkg/headers): the header names that belong
   to the wire contract.

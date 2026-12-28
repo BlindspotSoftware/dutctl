@@ -143,6 +143,9 @@ cover both ends of the protocol.
 ## More information
 
 - Supersedes [ADR-0003](0003-run-a-command-over-one-bidirectional-stream.md).
+- [ADR-0041](0041-fail-a-run-on-a-message-the-peer-cannot-read.md): narrows
+  rule 2 above, "a peer ignores fields and messages it does not know", to
+  fields.
 - [ADR-0033](0033-add-the-module-api-to-the-primary-public-interfaces.md): the
   module API, which this changes, is a primary public interface.
 - [docs/README.md](../README.md): the messages of a download and an upload.

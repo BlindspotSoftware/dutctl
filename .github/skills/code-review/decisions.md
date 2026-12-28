@@ -56,9 +56,9 @@ Links point to the ADR's Decision outcome.
   transfer, and no side waits for an answer before it sends data: both directions stream, paced
   by the flow control of the stream. The receiver ends a transfer with `TRANSFER_COMPLETE`,
   either side with `ERROR`, and a sender stops on `ERROR`. Metadata such as the size travels on
-  chunk 0. A field is optional, with 0 or empty for unknown, and a peer ignores fields and
-  messages it does not know. The agent drops a message for a transfer that ended, and a message
-  for an ID it never issued fails the run. `RequestFile` and `SendFile` take a context that
+  chunk 0. A field is optional, with 0 or empty for unknown, and a peer ignores fields it does not
+  know, but not a message it cannot read (ADR-0041). The agent drops a message for a transfer that
+  ended, and a message for an ID it never issued fails the run. `RequestFile` and `SendFile` take a context that
   bounds the transfer. `RequestFile` writes the file to the module's writer on the module's
   goroutine, and returns once the whole file is in it or with the reason it failed. `SendFile`
   takes the size, 0 if unknown, and fails if the module's reader delivers another number of
@@ -110,7 +110,16 @@ Links point to the ADR's Decision outcome.
   with FailedPrecondition before any handler runs, and the dutserver relay refuses such a peer
   itself. The client never fails over the version: it warns once about a different minor version, a
   different pre-release tag, or a missing or unparsable version, and is silent on a patch
-  difference. `internal/compat` holds the thresholds but no message wording.
+  difference. `internal/compat` holds the thresholds but no message wording. A change that breaks
+  the protocol between dutctl and dutagent is breaking, so the next release raises the version this
+  compares (ADR-0041).
+- **ADR-0041 Fail a run on a message the peer cannot read**
+  → https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0041-fail-a-run-on-a-message-the-peer-cannot-read.md#decision-outcome
+  Governs `internal/dutagent/session/worker.go`, `cmds/dutagent/errmap.go`, `cmds/dutctl/rpc.go`,
+  `internal/buildinfo`. A `RunRequest` or `RunResponse` whose oneof a build cannot read ends the
+  run on whichever side receives it, never a log line and on; the agent answers FailedPrecondition.
+  An unknown field inside a known message is still ignored, so a new kind of `RunRequest` or
+  `RunResponse` is a breaking change that raises the version ADR-0023 compares.
 - **ADR-0028 Tier the public interfaces for v1.0.0**
   → https://github.com/BlindspotSoftware/dutctl/blob/main/docs/decisions/0028-tier-the-public-interfaces-for-v1-0-0.md#decision-outcome
   Governs `docs/dutagent-config.md`, `pkg/dut`, `protobuf/dutctl/v1`. Primary: the configuration

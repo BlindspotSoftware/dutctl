@@ -235,6 +235,29 @@ func TestBrokerWorkerFailure(t *testing.T) {
 	}
 }
 
+// A RunRequest whose oneof this build cannot read ends the run instead of being
+// dropped, and tears the session down with it, so a module waiting on the
+// client is released (ADR-0041).
+func TestUnknownMessageFromClientFailsRun(t *testing.T) {
+	b := &Broker{}
+	// A RunRequest with no oneof set: what an unknown field number parses to.
+	stream := &testStream{recvReqs: []*pb.RunRequest{{}}}
+
+	sess, runCtx := start(t, b, stream)
+
+	awaitFailure(t, runCtx)
+
+	if cause := context.Cause(runCtx); !errors.Is(cause, ErrUnknownMessage) {
+		t.Errorf("run context cause = %v, want ErrUnknownMessage", cause)
+	}
+
+	awaitClosed(t, sess)
+
+	if err := b.Stop(); !errors.Is(err, ErrUnknownMessage) {
+		t.Errorf("Stop = %v, want ErrUnknownMessage", err)
+	}
+}
+
 // When both workers fail, Stop and the run context's cause must name the same
 // failure: the first one.
 func TestBrokerFirstFailureWins(t *testing.T) {
