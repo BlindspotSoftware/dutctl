@@ -17,7 +17,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	"connectrpc.com/connect"
 	"github.com/BlindspotSoftware/dutctl/internal/auth"
 	"github.com/BlindspotSoftware/dutctl/internal/buildinfo"
 	"github.com/BlindspotSoftware/dutctl/internal/keyword"
@@ -386,24 +385,6 @@ func (app *application) exit(err error) {
 
 	app.formatter.Flush()
 	app.exitFunc(1)
-}
-
-// userFacingError renders err for display. For a connect RPC error it drops the
-// gRPC status-code prefix that err.Error() carries (e.g. "unavailable: ...") and
-// gives the common "agent unreachable" case a friendlier line; other errors —
-// including client-side ones like a bad command line or a missing local file —
-// render unchanged.
-func userFacingError(err error, serverAddr string) string {
-	var connErr *connect.Error
-	if !errors.As(err, &connErr) {
-		return err.Error()
-	}
-
-	if connErr.Code() == connect.CodeUnavailable {
-		return fmt.Sprintf("cannot reach dutagent at %s (%s)", serverAddr, connErr.Message())
-	}
-
-	return connErr.Message()
 }
 
 func (app *application) printVersion() {
