@@ -1066,7 +1066,7 @@ func (m *model) land(result outcome, run *runCmd) tea.Cmd {
 		m.toHosts(run.ac.addr)
 
 		return nil
-	case outcomeDone, outcomeInterrupted, outcomeAborted, outcomeOther:
+	case outcomeDone, outcomeInterrupted, outcomeAborted, outcomeDamaged, outcomeOther:
 	}
 
 	m.menu.folded = true

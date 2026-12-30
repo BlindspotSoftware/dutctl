@@ -251,6 +251,7 @@ const (
 	outcomeBadArgs         // InvalidArgument: the arguments are wrong
 	outcomeRefused         // FailedPrecondition: busy, reserved, the same command running, shutting down
 	outcomeAborted         // the module failed or panicked
+	outcomeDamaged         // DataLoss: an upload arrived damaged
 	outcomeNoCommand       // NotFound: the command is gone
 	outcomeNoDevice        // NotFound: the device is gone
 	outcomeUnreachable     // Unavailable: the agent is gone
@@ -266,8 +267,13 @@ func classify(err error) outcome {
 		return outcomeDone
 	case errors.Is(err, errInterrupted):
 		return outcomeInterrupted
+	default:
+		return classifyCode(err)
 	}
+}
 
+// classifyCode maps the connect code of a failed run to its outcome.
+func classifyCode(err error) outcome {
 	switch connect.CodeOf(err) {
 	case connect.CodeInvalidArgument:
 		return outcomeBadArgs
@@ -275,6 +281,8 @@ func classify(err error) outcome {
 		return outcomeRefused
 	case connect.CodeAborted:
 		return outcomeAborted
+	case connect.CodeDataLoss:
+		return outcomeDamaged
 	case connect.CodeUnavailable:
 		return outcomeUnreachable
 	case connect.CodeUnauthenticated:
@@ -331,6 +339,8 @@ func hintFor(err error) string {
 		}
 	case connect.CodePermissionDenied:
 		return "`unlock force` releases another user's reservation"
+	case connect.CodeDataLoss:
+		return "the file was damaged on its way to the agent; run it again"
 	case connect.CodeUnauthenticated:
 		return "start dutctl with -u name@host"
 	}

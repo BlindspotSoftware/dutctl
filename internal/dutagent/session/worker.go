@@ -250,7 +250,7 @@ func fromClientWorker(ctx context.Context, stream Stream, s *backend) error {
 			case *pb.RunRequest_FileChunk:
 				// A broken chunk is a protocol violation the client cannot
 				// recover from, so it ends the run, and the RPC's error tells
-				// the client.
+				// the client. So does a file the transport damaged.
 				err := s.deliverUploadChunk(ctx, msg.FileChunk)
 				if err != nil {
 					return err
